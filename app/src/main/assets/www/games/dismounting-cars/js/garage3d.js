@@ -63,60 +63,61 @@ export class GarageShowroom {
     glowRing.position.y = 0.24;
     this.turntable.add(glowRing);
 
-    // 4 Hydraulic Lift / Showroom Pillars + Overhead Light Rig
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.35 });
-    const bayMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.85 });
+    // Clean outer showroom wall (r=16m) + recessed outer pilasters (no inner pillars blocking camera!)
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.35 });
     const bayWall = new THREE.Mesh(
-      new THREE.CylinderGeometry(16, 16, 10, 32, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x0b1220, side: THREE.BackSide, roughness: 0.9 })
+      new THREE.CylinderGeometry(16.5, 16.5, 11, 36, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, side: THREE.BackSide, roughness: 0.85 })
     );
-    bayWall.position.y = 5;
+    bayWall.position.y = 5.5;
     this.root.add(bayWall);
 
-    [[-5.2, -5.2], [5.2, -5.2], [-5.2, 5.2], [5.2, 5.2]].forEach(([px, pz]) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 7.5, 12), pillarMat);
-      col.position.set(px, 3.75, pz);
-      col.castShadow = true;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, 10, 0.6), pillarMat);
+      col.position.set(Math.cos(a) * 15.9, 5, Math.sin(a) * 15.9);
+      col.rotation.y = -a;
       this.root.add(col);
-    });
+    }
 
     // Overhead Light Truss Ring
     const truss = new THREE.Mesh(
-      new THREE.TorusGeometry(4.2, 0.12, 8, 36),
-      new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+      new THREE.TorusGeometry(4.6, 0.11, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0xf0f9ff })
     );
     truss.rotation.x = Math.PI / 2;
-    truss.position.y = 5.4;
+    truss.position.y = 5.8;
     this.root.add(truss);
 
     // Tool Cabinets in Background
-    const cabMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.5, roughness: 0.35 });
-    [-3.2, 3.2].forEach((cx) => {
+    const cabMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.45, roughness: 0.35 });
+    [-3.6, 3.6].forEach((cx) => {
       const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.35, 0.75), cabMat);
-      cab.position.set(cx, 0.68, -7.8);
+      cab.position.set(cx, 0.68, -9.8);
       cab.castShadow = true;
       this.root.add(cab);
     });
 
-    // Studio 3-Point Lighting + Overhead Spot
-    this.root.add(new THREE.HemisphereLight(0xe2e8f0, 0x0f172a, 0.85));
+    // Bright Balanced Studio Lighting
+    this.root.add(new THREE.HemisphereLight(0xf1f5f9, 0x1e293b, 1.25));
 
-    const keySpot = new THREE.SpotLight(0xfff7ed, 65, 25, Math.PI / 4, 0.4, 1.3);
-    keySpot.position.set(4.5, 8.0, 5.5);
+    const frontFill = new THREE.DirectionalLight(0xffffff, 1.15);
+    frontFill.position.set(3.5, 5.5, 8.0);
+    this.root.add(frontFill);
+
+    const keySpot = new THREE.SpotLight(0xfff7ed, 95, 28, Math.PI / 3.5, 0.45, 1.1);
+    keySpot.position.set(4.5, 8.5, 5.5);
     keySpot.castShadow = true;
     keySpot.shadow.mapSize.set(1024, 1024);
     this.root.add(keySpot);
 
-    const rimLight = new THREE.PointLight(0x38bdf8, 28, 18);
-    rimLight.position.set(-5.5, 3.5, -5.0);
+    const rimLight = new THREE.PointLight(0x38bdf8, 36, 22);
+    rimLight.position.set(-6.0, 3.8, -5.5);
     this.root.add(rimLight);
 
-    const warmFill = new THREE.PointLight(0xff5a1f, 22, 16);
-    warmFill.position.set(5.0, 2.2, -4.5);
+    const warmFill = new THREE.PointLight(0xff5a1f, 28, 20);
+    warmFill.position.set(5.5, 2.5, -5.0);
     this.root.add(warmFill);
-
-    // Keep bayMat referenced cleanly
-    bayMat.dispose();
   }
 
   enter() {

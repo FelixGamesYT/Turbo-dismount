@@ -26,6 +26,7 @@ export const VEHICLE_CATALOG = [
     size: [1.75, 0.58, 3.55],
     cabinSize: [1.42, 0.54, 1.75],
     cabinOffset: [0, 0.52, -0.15],
+    seatOffset: [0.26, 0.16, -0.12],
     wheelRadius: 0.34,
     wheelWidth: 0.24,
     wheelBase: 1.18,
@@ -52,6 +53,7 @@ export const VEHICLE_CATALOG = [
     size: [1.86, 0.56, 4.35],
     cabinSize: [1.52, 0.52, 2.05],
     cabinOffset: [0, 0.5, -0.12],
+    seatOffset: [0.28, 0.14, -0.12],
     wheelRadius: 0.36,
     wheelWidth: 0.25,
     wheelBase: 1.48,
@@ -78,6 +80,7 @@ export const VEHICLE_CATALOG = [
     size: [1.96, 0.44, 4.3],
     cabinSize: [1.46, 0.4, 1.65],
     cabinOffset: [0, 0.38, -0.25],
+    seatOffset: [0.28, 0.03, -0.2],
     wheelRadius: 0.35,
     wheelWidth: 0.3,
     wheelBase: 1.46,
@@ -105,6 +108,7 @@ export const VEHICLE_CATALOG = [
     size: [1.92, 0.58, 4.5],
     cabinSize: [1.54, 0.52, 1.9],
     cabinOffset: [0, 0.52, -0.25],
+    seatOffset: [0.28, 0.14, -0.22],
     wheelRadius: 0.38,
     wheelWidth: 0.24,
     wheelBase: 1.54,
@@ -131,6 +135,7 @@ export const VEHICLE_CATALOG = [
     size: [2.04, 0.68, 4.75],
     cabinSize: [1.66, 0.62, 1.65],
     cabinOffset: [0, 0.62, 0.45],
+    seatOffset: [0.3, 0.28, 0.38],
     wheelRadius: 0.46,
     wheelWidth: 0.32,
     wheelBase: 1.62,
@@ -157,6 +162,7 @@ export const VEHICLE_CATALOG = [
     size: [2.35, 0.88, 5.9],
     cabinSize: [1.95, 1.15, 1.95],
     cabinOffset: [0, 0.95, 1.55],
+    seatOffset: [0.34, 0.68, 1.38],
     wheelRadius: 0.54,
     wheelWidth: 0.36,
     wheelBase: 2.05,
@@ -183,6 +189,7 @@ export const VEHICLE_CATALOG = [
     size: [1.85, 0.46, 3.65],
     cabinSize: [1.45, 0.56, 1.6],
     cabinOffset: [0, 0.48, -0.15],
+    seatOffset: [0.26, 0.14, -0.12],
     wheelRadius: 0.46,
     wheelWidth: 0.34,
     wheelBase: 1.32,
@@ -210,6 +217,7 @@ export const VEHICLE_CATALOG = [
     size: [1.98, 0.36, 4.6],
     cabinSize: [0.95, 0.38, 1.4],
     cabinOffset: [0, 0.34, -0.25],
+    seatOffset: [0.0, 0.08, -0.24],
     wheelRadius: 0.36,
     wheelWidth: 0.36,
     wheelBase: 1.65,
@@ -284,6 +292,9 @@ export class VehicleRig {
       this.detachables[key] = {
         key,
         mesh,
+        origParent: mesh.parent || model,
+        origPos: mesh.position.clone(),
+        origQuat: mesh.quaternion.clone(),
         halfExtents,
         mass,
         detached: false,
@@ -296,14 +307,14 @@ export class VehicleRig {
     registerDetachable('leftDoor', 'door_left', [0.08, sy * 0.36, sz * 0.16], 22);
     registerDetachable('rightDoor', 'door_right', [0.08, sy * 0.36, sz * 0.16], 22);
 
-    // Extract 4 sculpted wheels into independent world-space steerGroups
+    // Extract 4 sculpted wheels into independent world-space steerGroups (+X = LEFT, -X = RIGHT)
     const wb = this.spec.wheelBase;
     const tw = this.spec.trackWidth;
     const wheelKeys = [
-      { key: 'wheel_fl', x: -tw, z: wb, front: true },
-      { key: 'wheel_fr', x: tw, z: wb, front: true },
-      { key: 'wheel_rl', x: -tw, z: -wb, front: false },
-      { key: 'wheel_rr', x: tw, z: -wb, front: false },
+      { key: 'wheel_fl', x: tw, z: wb, front: true },
+      { key: 'wheel_fr', x: -tw, z: wb, front: true },
+      { key: 'wheel_rl', x: tw, z: -wb, front: false },
+      { key: 'wheel_rr', x: -tw, z: -wb, front: false },
     ];
 
     wheelKeys.forEach((wk) => {
@@ -335,6 +346,7 @@ export class VehicleRig {
       });
     });
 
+    this.modelRoot = model;
     this.root.add(model);
   }
 
@@ -379,14 +391,15 @@ export class VehicleRig {
     this.root.position.set(t.x, t.y, t.z);
     this.root.quaternion.copy(quat);
 
-    const [ox, oy, oz] = this.spec.cabinOffset;
-    this.seatWorldPos.set(ox, oy - 0.05, oz + 0.05).applyQuaternion(quat).add(this.root.position);
+    const [ox, oy, oz] = this.spec.seatOffset || this.spec.cabinOffset;
+    this.seatWorldPos.set(ox, oy, oz).applyQuaternion(quat).add(this.root.position);
 
     const localRight = new THREE.Vector3(1, 0, 0).applyQuaternion(quat).normalize();
     const localUp = new THREE.Vector3(0, 1, 0).applyQuaternion(quat).normalize();
     const localForward = new THREE.Vector3(0, 0, 1).applyQuaternion(quat).normalize();
 
     const lv = this.body.linvel();
+    const av = this.body.angvel();
     const velVec = new THREE.Vector3(lv.x, lv.y, lv.z);
     const forwardSpeed = velVec.dot(localForward);
     this.speedKmh = forwardSpeed * 3.6;
@@ -405,6 +418,7 @@ export class VehicleRig {
 
     let groundedCount = 0;
     let lateralSlide = 0;
+    const pendingImpulses = [];
 
     for (let i = 0; i < this.wheels.length; i++) {
       const w = this.wheels[i];
@@ -446,17 +460,11 @@ export class VehicleRig {
         const springForce = compression * suspK + velComp * suspD;
         const clampedForce = Math.max(0, Math.min(this.spec.mass * 55, springForce));
         const suspVec = localUp.clone().multiplyScalar(clampedForce * dt);
-        this.body.applyImpulseAtPoint(
-          { x: suspVec.x, y: suspVec.y, z: suspVec.z },
-          { x: worldAnchor.x, y: worldAnchor.y, z: worldAnchor.z },
-          true
-        );
 
         const wheelQuat = quat.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), w.steerAngle));
         const wFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(wheelQuat).normalize();
         const wRight = new THREE.Vector3(1, 0, 0).applyQuaternion(wheelQuat).normalize();
 
-        const av = this.body.angvel();
         const rVec = worldAnchor.clone().sub(this.root.position);
         const pointVel = new THREE.Vector3(
           lv.x + (av.y * rVec.z - av.z * rVec.y),
@@ -482,12 +490,8 @@ export class VehicleRig {
         const latImpulseMag = -latSpeed * (this.spec.mass * 0.25) * Math.min(1, gripFactor * 9 * dt);
         const latImpulse = wRight.clone().multiplyScalar(latImpulseMag);
 
-        const totalImpulse = driveImpulse.add(latImpulse);
-        this.body.applyImpulseAtPoint(
-          { x: totalImpulse.x, y: totalImpulse.y, z: totalImpulse.z },
-          { x: worldAnchor.x, y: worldAnchor.y, z: worldAnchor.z },
-          true
-        );
+        const netWheelImpulse = suspVec.add(driveImpulse).add(latImpulse);
+        pendingImpulses.push({ impulse: netWheelImpulse, point: worldAnchor });
 
         const wheelPos = worldAnchor.clone().addScaledVector(rayDir, Math.max(0.05, distToGround - wheelR));
         w.steerGroup.position.copy(wheelPos);
@@ -505,13 +509,22 @@ export class VehicleRig {
       w.spinMesh.rotation.x = w.spinAngle;
     }
 
+    for (let i = 0; i < pendingImpulses.length; i++) {
+      const { impulse, point } = pendingImpulses[i];
+      this.body.applyImpulseAtPoint(
+        { x: impulse.x, y: impulse.y, z: impulse.z },
+        { x: point.x, y: point.y, z: point.z },
+        true
+      );
+    }
+
     this.isAirborne = groundedCount === 0;
     this.isSkidding = groundedCount > 0 && (lateralSlide > 6.2 || (input.brake && Math.abs(forwardSpeed) > 5));
 
     if (this.isAirborne && (Math.abs(input.steer) > 0.05 || Math.abs(input.throttle) > 0.05)) {
       const airTorque = new THREE.Vector3()
         .addScaledVector(localRight, -input.throttle * this.spec.mass * 2.2 * dt)
-        .addScaledVector(localUp, -input.steer * this.spec.mass * 1.4 * dt);
+        .addScaledVector(localUp, input.steer * this.spec.mass * 1.4 * dt);
       this.body.applyTorqueImpulse({ x: airTorque.x, y: airTorque.y, z: airTorque.z }, true);
     }
 
@@ -525,15 +538,37 @@ export class VehicleRig {
     if (!this.body) return null;
     const t = this.body.translation();
     const r = this.body.rotation();
+    const detachables = {};
+    for (const [key, p] of Object.entries(this.detachables)) {
+      const wp = new THREE.Vector3();
+      const wq = new THREE.Quaternion();
+      p.mesh.getWorldPosition(wp);
+      p.mesh.getWorldQuaternion(wq);
+      detachables[key] = {
+        detached: p.detached,
+        pos: [wp.x, wp.y, wp.z],
+        quat: [wq.x, wq.y, wq.z, wq.w],
+      };
+    }
     return {
       pos: [t.x, t.y, t.z],
       quat: [r.x, r.y, r.z, r.w],
-      wheels: this.wheels.map((w) => ({
-        detached: w.detached,
-        pos: [w.steerGroup.position.x, w.steerGroup.position.y, w.steerGroup.position.z],
-        quat: [w.steerGroup.quaternion.x, w.steerGroup.quaternion.y, w.steerGroup.quaternion.z, w.steerGroup.quaternion.w],
-        spin: w.spinAngle,
-      })),
+      windshieldBroken: this.windshieldBroken,
+      detachables,
+      wheels: this.wheels.map((w) => {
+        const wp = new THREE.Vector3();
+        const wq = new THREE.Quaternion();
+        w.spinMesh.getWorldPosition(wp);
+        w.spinMesh.getWorldQuaternion(wq);
+        return {
+          detached: w.detached,
+          pos: [w.steerGroup.position.x, w.steerGroup.position.y, w.steerGroup.position.z],
+          quat: [w.steerGroup.quaternion.x, w.steerGroup.quaternion.y, w.steerGroup.quaternion.z, w.steerGroup.quaternion.w],
+          spin: w.spinAngle,
+          worldPos: [wp.x, wp.y, wp.z],
+          worldQuat: [wq.x, wq.y, wq.z, wq.w],
+        };
+      }),
     };
   }
 
@@ -541,12 +576,43 @@ export class VehicleRig {
     if (!state) return;
     this.root.position.set(...state.pos);
     this.root.quaternion.set(...state.quat);
+    if (this.windshieldMesh && typeof state.windshieldBroken === 'boolean') {
+      this.windshieldMesh.visible = !state.windshieldBroken;
+    }
+    if (state.detachables) {
+      for (const [key, ds] of Object.entries(state.detachables)) {
+        const p = this.detachables[key];
+        if (!p) continue;
+        if (ds.detached) {
+          if (p.mesh.parent !== this.scene) this.scene.add(p.mesh);
+          p.mesh.position.set(...ds.pos);
+          p.mesh.quaternion.set(...ds.quat);
+        } else {
+          if (p.origParent && p.mesh.parent !== p.origParent) {
+            p.origParent.add(p.mesh);
+          }
+          p.mesh.position.copy(p.origPos);
+          p.mesh.quaternion.copy(p.origQuat);
+        }
+      }
+    }
     state.wheels?.forEach((ws, idx) => {
       const w = this.wheels[idx];
-      if (!w || ws.detached) return;
-      w.steerGroup.position.set(...ws.pos);
-      w.steerGroup.quaternion.set(...ws.quat);
-      w.spinMesh.rotation.x = ws.spin;
+      if (!w) return;
+      if (ws.detached && ws.worldPos) {
+        if (w.spinMesh.parent !== this.scene) this.scene.add(w.spinMesh);
+        w.spinMesh.position.set(...ws.worldPos);
+        w.spinMesh.quaternion.set(...ws.worldQuat);
+      } else {
+        if (w.spinMesh.parent !== w.steerGroup) {
+          w.steerGroup.add(w.spinMesh);
+          w.spinMesh.position.set(0, 0, 0);
+          w.spinMesh.rotation.set(0, 0, 0);
+        }
+        w.steerGroup.position.set(...ws.pos);
+        w.steerGroup.quaternion.set(...ws.quat);
+        w.spinMesh.rotation.x = ws.spin;
+      }
     });
   }
 

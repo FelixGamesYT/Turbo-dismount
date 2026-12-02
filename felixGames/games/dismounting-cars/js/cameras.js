@@ -34,6 +34,21 @@ export class CameraController {
     if (idx >= 0) this.modeIndex = idx;
   }
 
+  reset(vehicleObj = null) {
+    this.modeIndex = 0;
+    this.shake = 0;
+    if (vehicleObj) {
+      const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicleObj.quaternion);
+      const flatFwd = new THREE.Vector3(forward.x, 0, forward.z);
+      if (flatFwd.lengthSq() < 0.001) flatFwd.set(0, 0, 1);
+      flatFwd.normalize();
+      this.currentPos.copy(vehicleObj.position).addScaledVector(flatFwd, -7.4).add(new THREE.Vector3(0, 3.2, 0));
+      this.currentLook.copy(vehicleObj.position).addScaledVector(flatFwd, 4.2).add(new THREE.Vector3(0, 0.9, 0));
+      this.camera.position.copy(this.currentPos);
+      this.camera.lookAt(this.currentLook);
+    }
+  }
+
   addShake(amount) {
     this.shake = Math.min(1.6, this.shake + amount);
   }

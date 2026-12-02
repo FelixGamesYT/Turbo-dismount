@@ -160,17 +160,23 @@ export class GameplaySession {
     if (this.mode.id === 'race') {
       const cps = this.mapBuilder.checkpoints;
       const targetCp = cps[this.checkpointIndex];
-      if (targetCp && this.vehicle.root.position.distanceTo(targetCp.pos) < targetCp.radius) {
-        this.audio.playCartoonPop();
-        this.scorer.addEvent(`CHECKPOINT ${this.checkpointIndex + 1}/${cps.length}`, 750, '#22c55e');
-        this.checkpointIndex++;
-        if (this.checkpointIndex >= cps.length) {
-          const timeBonus = Math.max(500, Math.round(this.timeLeft * 120));
-          this.scorer.addEvent('CHEGADA!', timeBonus, '#22c55e');
-          this.finish(true, `Corrida concluída em ${this.elapsed.toFixed(1)}s!`);
-          return;
+      if (targetCp) {
+        targetCp.mesh.rotation.y += dt * 1.4;
+        const vp = this.vehicle.root.position;
+        const xzDist = Math.hypot(vp.x - targetCp.pos.x, vp.z - targetCp.pos.z);
+        const dy = Math.abs(vp.y - targetCp.pos.y);
+        if (xzDist < targetCp.radius && dy < 12) {
+          this.audio.playCartoonPop();
+          this.scorer.addEvent(`CHECKPOINT ${this.checkpointIndex + 1}/${cps.length}`, 750, '#22c55e');
+          this.checkpointIndex++;
+          if (this.checkpointIndex >= cps.length) {
+            const timeBonus = Math.max(500, Math.round(this.timeLeft * 120));
+            this.scorer.addEvent('CHEGADA!', timeBonus, '#22c55e');
+            this.finish(true, `Corrida concluída em ${this.elapsed.toFixed(1)}s!`);
+            return;
+          }
+          this.mapBuilder.setCheckpointsVisible(true, this.checkpointIndex);
         }
-        this.mapBuilder.setCheckpointsVisible(true, this.checkpointIndex);
       }
     }
 

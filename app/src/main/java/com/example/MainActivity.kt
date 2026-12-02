@@ -272,6 +272,8 @@ class MainActivity : ComponentActivity() {
       lower.endsWith(".css") -> "text/css"
       lower.endsWith(".json") -> "application/json"
       lower.endsWith(".wasm") -> "application/wasm"
+      lower.endsWith(".glb") -> "model/gltf-binary"
+      lower.endsWith(".gltf") -> "model/gltf+json"
       lower.endsWith(".png") -> "image/png"
       lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
       lower.endsWith(".svg") -> "image/svg+xml"

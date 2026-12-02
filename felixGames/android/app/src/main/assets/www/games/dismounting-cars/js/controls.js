@@ -67,19 +67,30 @@ export class CarsControls {
     window.addEventListener('pointercancel', endOrbit);
   }
 
+  setMobileStyle(style) {
+    const useButtons = style === 'buttons';
+    const wheelEl = document.getElementById('virtual-wheel');
+    const btnsEl = document.getElementById('steer-buttons');
+    wheelEl?.classList.toggle('hidden', useButtons);
+    btnsEl?.classList.toggle('hidden', !useButtons);
+    this.touchSteer = 0;
+    this.wheelAngle = 0;
+    const rot = document.getElementById('virtual-wheel-rotator');
+    if (rot) rot.style.transform = 'rotate(0deg)';
+  }
+
   _bindMobileControls() {
     const wheelEl = document.getElementById('virtual-wheel');
+    const rotatorEl = document.getElementById('virtual-wheel-rotator') || wheelEl;
     if (wheelEl) {
-      const updateWheelFromPoint = (clientX, clientY) => {
+      const updateWheelFromPoint = (clientX) => {
         const rect = wheelEl.getBoundingClientRect();
         const cx = rect.left + rect.width * 0.5;
-        const cy = rect.top + rect.height * 0.5;
         const dx = clientX - cx;
-        const dy = clientY - cy;
-        const normX = Math.max(-1, Math.min(1, dx / (rect.width * 0.45)));
-        this.touchSteer = -normX; // +steer is left in our vehicle axis
+        const normX = Math.max(-1, Math.min(1, dx / Math.max(24, rect.width * 0.45)));
+        this.touchSteer = -normX; // +steer is LEFT (+X), dragging right (+dx) turns RIGHT (-steer)
         this.wheelAngle = normX * 75;
-        wheelEl.style.transform = `rotate(${this.wheelAngle}deg)`;
+        if (rotatorEl) rotatorEl.style.transform = `rotate(${this.wheelAngle}deg)`;
       };
 
       wheelEl.addEventListener('pointerdown', (e) => {
@@ -87,12 +98,12 @@ export class CarsControls {
         e.stopPropagation();
         this.wheelPointerId = e.pointerId;
         wheelEl.setPointerCapture?.(e.pointerId);
-        updateWheelFromPoint(e.clientX, e.clientY);
+        updateWheelFromPoint(e.clientX);
       });
       wheelEl.addEventListener('pointermove', (e) => {
         if (e.pointerId === this.wheelPointerId) {
           e.preventDefault();
-          updateWheelFromPoint(e.clientX, e.clientY);
+          updateWheelFromPoint(e.clientX);
         }
       });
       const releaseWheel = (e) => {
@@ -100,7 +111,7 @@ export class CarsControls {
           this.wheelPointerId = null;
           this.touchSteer = 0;
           this.wheelAngle = 0;
-          wheelEl.style.transform = 'rotate(0deg)';
+          if (rotatorEl) rotatorEl.style.transform = 'rotate(0deg)';
         }
       };
       wheelEl.addEventListener('pointerup', releaseWheel);
@@ -132,19 +143,30 @@ export class CarsControls {
     bindHoldBtn('btn-gas', 'gas');
     bindHoldBtn('btn-reverse', 'reverse');
     bindHoldBtn('btn-brake', 'brake');
+    bindHoldBtn('btn-steer-left', 'left');
+    bindHoldBtn('btn-steer-right', 'right');
   }
 
   _recomputePedals() {
     let gas = false;
     let rev = false;
     let brk = false;
+    let left = false;
+    let right = false;
     for (const role of this.activePedals.values()) {
       if (role === 'gas') gas = true;
       if (role === 'reverse') rev = true;
       if (role === 'brake') brk = true;
+      if (role === 'left') left = true;
+      if (role === 'right') right = true;
     }
     this.touchThrottle = gas ? 1 : rev ? -1 : 0;
     this.touchBrake = brk;
+    if (left || right) {
+      this.touchSteer = (left ? 1 : 0) - (right ? 1 : 0);
+    } else if (this.wheelPointerId === null) {
+      this.touchSteer = 0;
+    }
   }
 
   getInput() {

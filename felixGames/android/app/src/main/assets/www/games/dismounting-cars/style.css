@@ -384,7 +384,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+  padding: calc(10px + var(--safe-top)) max(22px, calc(16px + var(--safe-right))) calc(14px + var(--safe-bottom)) max(18px, calc(14px + var(--safe-left)));
 }
 
 .hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -403,11 +403,13 @@ html, body {
 }
 
 .hud-center-info { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.timer-pill, .cam-pill, .slowmo-pill, .fps-pill {
+.timer-pill, .cam-pill, .slowmo-pill, .fps-pill, .race-pill {
   padding: 5px 10px; border-radius: 999px;
   background: rgba(7, 11, 20, 0.78); border: 1px solid rgba(255, 255, 255, 0.16);
-  font-size: 0.78rem; font-weight: 700;
+  font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;
 }
+.race-pill { border-color: #22c55e; color: #dcfce7; }
+.race-arrow { display: inline-block; color: #22c55e; font-size: 0.85rem; transition: transform 0.08s linear; }
 .slowmo-pill { border-color: #38bdf8; color: #38bdf8; }
 
 .hud-top-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; pointer-events: auto; }
@@ -434,11 +436,34 @@ html, body {
   background: rgba(15, 23, 42, 0.52);
   border: 3px solid rgba(255, 255, 255, 0.35);
   touch-action: none;
+}
+.virtual-wheel-rotator {
+  position: relative;
+  width: 100%;
+  height: 100%;
   display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
 }
 .wheel-rim { position: absolute; inset: 8px; border-radius: 50%; border: 6px solid rgba(255, 90, 31, 0.75); }
 .wheel-spoke { width: 82%; height: 10px; background: rgba(255, 255, 255, 0.55); border-radius: 4px; }
 .wheel-hub { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: var(--orange); border: 2px solid #fff; }
+
+.steer-buttons {
+  display: flex; gap: 10px; align-items: flex-end;
+}
+.steer-btn {
+  min-width: clamp(66px, 12vw, 88px);
+  height: clamp(68px, 13vh, 92px);
+  border-radius: 14px;
+  border: 2px solid rgba(255, 90, 31, 0.75);
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  font-size: 1.55rem;
+  font-weight: 900;
+  touch-action: none;
+  cursor: pointer;
+}
+.steer-btn.pressed { transform: scale(0.94); background: rgba(255, 90, 31, 0.45); }
 
 .speedo-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .speedo-box strong {

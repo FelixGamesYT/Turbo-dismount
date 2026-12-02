@@ -210,8 +210,8 @@ export class FacilityBuilder {
     // --- 2. CORRIDOR ALPHA (x: -2.5..2.5, z: 4..24) ---
     wall(-2.5, 6.0, 0.4, 4.0);
     wall(-2.5, 19.0, 0.4, 10.0);
-    wall(2.5, 7.0, 0.4, 6.0);
-    wall(2.5, 19.0, 0.4, 10.0);
+    wall(2.5, 7.4, 0.4, 6.8);
+    wall(2.5, 18.6, 0.4, 10.8);
 
     // Overhead pipes & flanged joints
     const flangeGeo = new THREE.TorusGeometry(0.14, 0.035, 8, 16);
@@ -307,12 +307,12 @@ export class FacilityBuilder {
     this._addDocument('doc_code', 9.8, 0.9, 22.8, 'Nota do Supervisor', 'Supervisor Note', terminalDeskTpl, chairTpl);
 
     // --- 6. CONTROL ROOM & SERVER VAULT (x: -6..6, z: 24..34) ---
-    wall(-4.25, 24, 3.5, 0.4);
-    wall(4.25, 24, 3.5, 0.4);
+    wall(-3.6, 24, 4.8, 0.4);
+    wall(3.6, 24, 4.8, 0.4);
     wall(-6, 29, 0.4, 10);
     wall(6, 29, 0.4, 10);
-    wall(-3.75, 34, 4.5, 0.4);
-    wall(3.75, 34, 4.5, 0.4);
+    wall(-3.6, 34, 4.8, 0.4);
+    wall(3.6, 34, 4.8, 0.4);
     addDoor('door_control', 0, 24, 0, !!flags.controlUnlocked, 0xf43f5e);
     addDoor('door_core', 0, 34, 0, !!flags.serverOverride, 0xf43f5e);
 
@@ -332,7 +332,9 @@ export class FacilityBuilder {
     placeGLBProp(chairTpl, 0, 0, 30.2, 0);
     const serverTermObj = serverTermMesh || wall(0, 31.2, 1.5, 0.9, 1.3, darkMetal, false, false);
     this.colliders.push({ minX: -0.75, maxX: 0.75, minZ: 30.7, maxZ: 31.7, active: true });
-    this._addScreen(serverTermObj, 0x00e5ff, [0, 1.1, -0.35]);
+    if (!serverTermMesh) {
+      this._addScreen(serverTermObj, 0x00e5ff, [0, 1.1, -0.35]);
+    }
     this._addInteractable('puzzle_server', 'terminal_server', serverTermObj, new THREE.Vector3(0, 1.2, 31.2), 2.7, 'Terminal Principal ARIA-9', 'ARIA-9 Main Terminal');
 
     // --- 7. EXPERIMENTAL CORE & ELEVATOR BAY (x: -8..8, z: 34..48) ---

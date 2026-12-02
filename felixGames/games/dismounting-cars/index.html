@@ -151,7 +151,11 @@
       <button id="btn-close-settings" class="btn-glass" type="button">Voltar</button>
     </div>
     <div class="panel-scroll">
-      <p class="hint-text">No celular/tablet, use o volante virtual à esquerda e os pedais multitouch à direita.</p>
+      <p class="hint-text">No celular/tablet, escolha entre o Volante Virtual ou Botões Esquerda/Direita.</p>
+      <div class="keybind-row" style="margin-bottom:10px;">
+        <span>Controle Mobile</span>
+        <button id="btn-settings-mobile-style" class="key-btn" type="button">Volante Virtual</button>
+      </div>
       <div id="keybinds-list" class="keybinds-grid"></div>
     </div>
   </section>
@@ -167,6 +171,7 @@
 
       <div class="hud-center-info">
         <span id="hud-timer" class="timer-pill">45s</span>
+        <span id="hud-race-pill" class="race-pill hidden">CP <b id="hud-race-cp">1/7</b> <span id="race-arrow" class="race-arrow">▲</span></span>
         <span id="hud-camera-label" class="cam-pill">Perseguição</span>
         <span id="slowmo-badge" class="slowmo-pill hidden">CÂMERA LENTA</span>
         <span id="hud-fps" class="fps-pill hidden">60 FPS</span>
@@ -174,6 +179,7 @@
 
       <div class="hud-top-actions">
         <button id="btn-spawn-prop" class="hud-mini-btn hidden" type="button">+ Barris</button>
+        <button id="btn-steer-mode" class="hud-mini-btn" type="button">Volante</button>
         <button id="btn-camera" class="hud-mini-btn" type="button">Câmera</button>
         <button id="btn-slowmo" class="hud-mini-btn" type="button">Slow-Mo</button>
         <button id="btn-reset" class="hud-mini-btn" type="button">Reiniciar</button>
@@ -186,9 +192,15 @@
     <div class="hud-bottom">
       <div class="touch-left">
         <div id="virtual-wheel" class="virtual-wheel" role="slider" aria-label="Volante">
-          <div class="wheel-rim"></div>
-          <div class="wheel-spoke"></div>
-          <div class="wheel-hub"></div>
+          <div id="virtual-wheel-rotator" class="virtual-wheel-rotator">
+            <div class="wheel-rim"></div>
+            <div class="wheel-spoke"></div>
+            <div class="wheel-hub"></div>
+          </div>
+        </div>
+        <div id="steer-buttons" class="steer-buttons hidden">
+          <button id="btn-steer-left" class="steer-btn" type="button" aria-label="Virar à Esquerda">&#9664;</button>
+          <button id="btn-steer-right" class="steer-btn" type="button" aria-label="Virar à Direita">&#9654;</button>
         </div>
       </div>
 

@@ -12,6 +12,16 @@ export const MAP_CATALOG = [
     fogColor: 0x7cb0de,
     groundColor: 0x262b34,
     accentColor: 0xff5a1f,
+    spawnPos: { x: 0, y: 1.8, z: -4 },
+    raceCheckpoints: [
+      { x: 0, y: 1.5, z: 32 },
+      { x: 38, y: 1.5, z: 46 },
+      { x: 40, y: 1.5, z: -6 },
+      { x: 16, y: 1.5, z: -46 },
+      { x: -34, y: 1.5, z: -42 },
+      { x: -38, y: 1.5, z: 18 },
+      { x: 0, y: 1.5, z: 0 },
+    ],
     presets: {
       default: { pos: [34, 22, -32], look: [0, 3, 12] },
       aerial: { pos: [0, 74, -48], look: [0, 0, 8] },
@@ -30,6 +40,16 @@ export const MAP_CATALOG = [
     fogColor: 0x070c1f,
     groundColor: 0x111827,
     accentColor: 0x00e5ff,
+    spawnPos: { x: 0, y: 1.8, z: -4 },
+    raceCheckpoints: [
+      { x: 0, y: 1.5, z: 32 },
+      { x: 0, y: 1.5, z: 66 },
+      { x: 42, y: 1.5, z: 32 },
+      { x: 42, y: 1.5, z: -36 },
+      { x: -28, y: 1.5, z: -42 },
+      { x: -28, y: 1.5, z: 8 },
+      { x: 0, y: 1.5, z: 0 },
+    ],
     presets: {
       default: { pos: [26, 15, -36], look: [0, 3, 14] },
       aerial: { pos: [0, 72, -40], look: [0, 0, 10] },
@@ -48,6 +68,16 @@ export const MAP_CATALOG = [
     fogColor: 0x1e1520,
     groundColor: 0x27272a,
     accentColor: 0xf43f5e,
+    spawnPos: { x: 0, y: 1.8, z: -36 },
+    raceCheckpoints: [
+      { x: 0, y: 1.5, z: -14 },
+      { x: 26, y: 1.5, z: 18 },
+      { x: 0, y: 1.5, z: 38 },
+      { x: -28, y: 1.5, z: 22 },
+      { x: -34, y: 1.5, z: -22 },
+      { x: 24, y: 1.5, z: -28 },
+      { x: 0, y: 1.5, z: -36 },
+    ],
     presets: {
       default: { pos: [38, 22, -38], look: [0, 2, 0] },
       aerial: { pos: [0, 70, -32], look: [0, 0, 0] },
@@ -66,6 +96,16 @@ export const MAP_CATALOG = [
     fogColor: 0xba6939,
     groundColor: 0x9a6b3e,
     accentColor: 0xf59e0b,
+    spawnPos: { x: 0, y: 1.8, z: -4 },
+    raceCheckpoints: [
+      { x: 0, y: 1.5, z: 34 },
+      { x: 0, y: 1.5, z: 62 },
+      { x: 40, y: 1.5, z: 34 },
+      { x: 40, y: 1.5, z: -18 },
+      { x: -16, y: 1.5, z: -42 },
+      { x: -40, y: 1.5, z: 14 },
+      { x: 0, y: 1.5, z: 0 },
+    ],
     presets: {
       default: { pos: [36, 18, -32], look: [0, 3, 18] },
       aerial: { pos: [0, 68, -38], look: [0, 2, 16] },
@@ -189,25 +229,48 @@ export class MapBuilder {
       await this._buildDesertChaos(shadowsEnabled, lodDistance);
     }
 
-    // Race Checkpoints
-    const cpCoords = [
-      { x: 0, y: 1.5, z: 28 },
-      { x: 35, y: 1.5, z: 45 },
-      { x: 45, y: 1.5, z: 0 },
-      { x: 25, y: 1.5, z: -45 },
-      { x: -25, y: 1.5, z: -40 },
-      { x: -38, y: 1.5, z: 10 },
+    // Per-Map Clean Race Checkpoints with tall visible beacon pillar
+    const cpCoords = spec.raceCheckpoints || [
+      { x: 0, y: 1.5, z: 32 },
+      { x: 38, y: 1.5, z: 46 },
+      { x: 40, y: 1.5, z: -6 },
+      { x: 16, y: 1.5, z: -46 },
+      { x: -34, y: 1.5, z: -42 },
+      { x: -38, y: 1.5, z: 18 },
       { x: 0, y: 1.5, z: 0 },
     ];
     cpCoords.forEach((cp, idx) => {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(4.2, 0.28, 8, 24),
-        new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x22c55e : 0xfacc15, transparent: true, opacity: 0.82 })
-      );
-      ring.position.set(cp.x, cp.y + 2.2, cp.z);
-      ring.visible = false;
-      this.mapGroup.add(ring);
-      this.checkpoints.push({ pos: new THREE.Vector3(cp.x, cp.y, cp.z), radius: 5.5, mesh: ring });
+      const cpGroup = new THREE.Group();
+      cpGroup.position.set(cp.x, cp.y, cp.z);
+
+      const mat = new THREE.MeshBasicMaterial({
+        color: idx === 0 ? 0x22c55e : 0xfacc15,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.3, 8, 28), mat);
+      ring.position.y = 2.2;
+
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: idx === 0 ? 0x22c55e : 0xfacc15,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 18, 14, 1, true), beamMat);
+      beam.position.y = 9.0;
+
+      cpGroup.add(ring, beam);
+      cpGroup.visible = false;
+      this.mapGroup.add(cpGroup);
+      this.checkpoints.push({
+        pos: new THREE.Vector3(cp.x, cp.y, cp.z),
+        radius: 6.8,
+        mesh: cpGroup,
+        ringMat: mat,
+        beamMat,
+      });
     });
   }
 
@@ -349,11 +412,11 @@ export class MapBuilder {
     }
     // Palm trees & background skyline
     for (let z = -42; z <= 48; z += 18) {
-      await this._placeGLBWithLOD('../../assets/models/environment/tree_palm.glb', -12.5, 0, z, 20, 1.05, shadows, lodDist);
-      await this._placeGLBWithLOD('../../assets/models/environment/tree_palm.glb', 12.5, 0, z, 200, 1.05, shadows, lodDist);
+      await this._placeGLBWithLOD('../../assets/models/environment/tree_palm.glb', -12.5, 0, z, 20, 1.05, shadows, lodDist, [0.42, 2.6, 0.42], 'tree');
+      await this._placeGLBWithLOD('../../assets/models/environment/tree_palm.glb', 12.5, 0, z, 200, 1.05, shadows, lodDist, [0.42, 2.6, 0.42], 'tree');
     }
-    await this._placeGLBWithLOD('../../assets/models/environment/building_tower.glb', -32, 0, 28, 0, 1.4, shadows, lodDist + 50, [4.6, 12, 4.6]);
-    await this._placeGLBWithLOD('../../assets/models/environment/building_tower.glb', 32, 0, -18, 90, 1.4, shadows, lodDist + 50, [4.6, 12, 4.6]);
+    await this._placeGLBWithLOD('../../assets/models/environment/building_tower.glb', -32, 0, 28, 0, 1.4, shadows, lodDist + 50, [4.6, 12, 4.6], 'building');
+    await this._placeGLBWithLOD('../../assets/models/environment/building_tower.glb', 32, 0, -18, 90, 1.4, shadows, lodDist + 50, [4.6, 12, 4.6], 'building');
 
     await this._addRamp(0, 1.4, 22, 21, 0, shadows);
     await this._addRamp(0, 1.4, 54, 21, 180, shadows);
@@ -400,20 +463,24 @@ export class MapBuilder {
   }
 
   async _buildDesertChaos(shadows, lodDist) {
-    // Sculpted Mesas, Natural Stone Arch & Saguaro Cacti
-    await this._placeGLBWithLOD('../../assets/models/environment/canyon_arch.glb', 0, 0, 34, 90, 1.25, shadows, lodDist + 50);
+    // Sculpted Mesas, Natural Stone Arch (yaw=0 straddles track along X!) & Saguaro Cacti
+    await this._placeGLBWithLOD('../../assets/models/environment/canyon_arch.glb', 0, 0, 34, 0, 1.25, shadows, lodDist + 50);
+    // Solid colliders for left & right stone legs of the Canyon Arch (middle stays wide open!)
+    this.physics?.createStaticBox(2.2, 6.0, 2.6, { x: -11.2, y: 6.0, z: 34 }, undefined, 0.85, 0.25, 'rock');
+    this.physics?.createStaticBox(2.2, 6.0, 2.6, { x: 11.2, y: 6.0, z: 34 }, undefined, 0.85, 0.25, 'rock');
+
     const mesas = [
-      [-26, 25, 25, 1.4],
-      [28, 22, -40, 1.6],
-      [-30, -28, 60, 1.5],
-      [26, -32, 120, 1.2],
+      [-28, 25, 25, 1.4],
+      [28, 22, -40, 1.5],
+      [-30, -28, 60, 1.4],
+      [28, -32, 120, 1.2],
     ];
     for (const [mx, mz, yaw, sc] of mesas) {
       await this._placeGLBWithLOD('../../assets/models/environment/rock_mesa.glb', mx, 0, mz, yaw, sc, shadows, lodDist + 40, [3.6, 3.2, 3.6], 'rock');
     }
 
     const cacti = [
-      [-10, 14], [12, 18], [-15, -10], [18, -14], [-22, 42], [20, 40],
+      [-10, 14], [12, 18], [-15, -10], [18, -14], [-22, 44], [22, 44],
     ];
     for (const [cx, cz] of cacti) {
       await this._placeGLBWithLOD('../../assets/models/environment/cactus_saguaro.glb', cx, 0, cz, Math.random() * 360, 1.15, shadows, lodDist, [0.4, 1.6, 0.4], 'cactus');
@@ -424,7 +491,7 @@ export class MapBuilder {
     this._addBoostPad(0, 7, 0, 0xf59e0b);
     this._addBoostPad(-15, -18, 45, 0xf59e0b);
 
-    await this._addBarrelStack(12, 34, 3, shadows);
+    await this._addBarrelStack(12, 6, 3, shadows);
     await this._addCrateStack(-12, -20, 3, shadows);
   }
 
@@ -453,8 +520,13 @@ export class MapBuilder {
     this.checkpoints.forEach((cp, idx) => {
       cp.mesh.visible = visible;
       if (visible) {
-        cp.mesh.material.color.setHex(idx === activeIndex ? 0x22c55e : 0x64748b);
-        cp.mesh.scale.setScalar(idx === activeIndex ? 1.15 : 0.85);
+        const isActive = idx === activeIndex;
+        const passed = idx < activeIndex;
+        cp.ringMat.color.setHex(isActive ? 0x22c55e : passed ? 0x0ea5e9 : 0x64748b);
+        cp.ringMat.opacity = isActive ? 0.92 : passed ? 0.28 : 0.45;
+        cp.beamMat.color.setHex(isActive ? 0x22c55e : 0x64748b);
+        cp.beamMat.opacity = isActive ? 0.28 : 0.0;
+        cp.mesh.scale.setScalar(isActive ? 1.18 : 0.82);
       }
     });
   }

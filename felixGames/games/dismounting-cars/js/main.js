@@ -39,6 +39,10 @@ const els = {
   hudCamera: document.getElementById('hud-camera-label'),
   hudFeed: document.getElementById('hud-feed'),
   hudFps: document.getElementById('hud-fps'),
+  hudRacePill: document.getElementById('hud-race-pill'),
+  hudRaceCp: document.getElementById('hud-race-cp'),
+  raceArrow: document.getElementById('race-arrow'),
+  btnSteerMode: document.getElementById('btn-steer-mode'),
   btnSandboxSpawn: document.getElementById('btn-spawn-prop'),
   slowmoBadge: document.getElementById('slowmo-badge'),
 };
@@ -261,8 +265,18 @@ async function openMenuBackdrop() {
   garageShowroom.autoRotate = true;
 }
 
+function updateMobileStyleUI() {
+  saveData = loadCarsSave();
+  const isBtns = saveData.mobileControlStyle === 'buttons';
+  controls?.setMobileStyle(saveData.mobileControlStyle);
+  if (els.btnSteerMode) els.btnSteerMode.textContent = isBtns ? 'Botões ◀▶' : 'Volante';
+  const sBtn = document.getElementById('btn-settings-mobile-style');
+  if (sBtn) sBtn.textContent = isBtns ? 'Botões ◀ ▶' : 'Volante Virtual';
+}
+
 function renderKeybindsSettings() {
   saveData = loadCarsSave();
+  updateMobileStyleUI();
   const list = document.getElementById('keybinds-list');
   list.innerHTML = '';
   const labels = {
@@ -329,9 +343,12 @@ async function startMatch() {
   mapBuilder = new MapBuilder(scene, physics);
   await mapBuilder.build(saveData.selectedMap, profile.shadows, profile.drawDistance);
 
+  const mapSpec = getMapSpec(saveData.selectedMap);
   const spec = getVehicleSpec(saveData.selectedVehicle);
-  vehicle = new VehicleRig(scene, physics, spec, saveData.customization, { x: 0, y: 1.8, z: -4 }, 0);
+  const spawn = mapSpec.spawnPos || { x: 0, y: 1.8, z: -4 };
+  vehicle = new VehicleRig(scene, physics, spec, saveData.customization, spawn, 0);
   await vehicle.loadVisualModel(profile.shadows);
+  cameraCtrl.reset(vehicle.root);
 
   dummy = new CrashDummy(scene, physics);
   await dummy.loadModel(profile.shadows);
@@ -368,11 +385,11 @@ async function startMatch() {
     if (!m1 || !m2) return;
     const involvesVehicle = m1.tag === 'vehicle' || m2.tag === 'vehicle';
     const other = m1.tag === 'vehicle' ? m2 : m1;
-    if (involvesVehicle && other.tag !== 'ground') {
+    if (involvesVehicle && other.tag !== 'ground' && other.tag !== 'ramp') {
       const lv = vehicle.body.linvel();
       const vel = new THREE.Vector3(lv.x, lv.y, lv.z);
       const spd = vel.length();
-      if (spd > 6.0) {
+      if (spd > 6.5) {
         const dir = vel.clone().normalize().negate();
         const hitPos = vehicle.root.position.clone().addScaledVector(dir, -1.1).add(new THREE.Vector3(0, 0.35, 0));
         session?.handleImpact(Math.min(1.1, spd / 21), hitPos, dir);
@@ -388,7 +405,9 @@ async function startMatch() {
   els.slowmoBadge.classList.add('hidden');
   els.hudFeed.innerHTML = '';
   els.btnSandboxSpawn.classList.toggle('hidden', saveData.selectedMode !== 'sandbox');
+  els.hudRacePill?.classList.toggle('hidden', saveData.selectedMode !== 'race');
   els.hudCamera.textContent = cameraCtrl.currentMode.label;
+  updateMobileStyleUI();
 
     showOnlyScreen(null);
     els.pauseModal.classList.add('hidden');
@@ -469,8 +488,12 @@ function bindPreviewGestures(surfaceEl) {
     previewPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (previewPointers.size === 1) {
-      if (gameState === 'garage') garageShowroom.orbit(dx, dy);
-      else if (gameState === 'maps') mapPreview.orbit(dx, dy);
+      if (gameState === 'garage') {
+        garageShowroom.orbit(dx, dy);
+        document.getElementById('btn-garage-auto')?.classList.remove('active');
+      } else if (gameState === 'maps') {
+        mapPreview.orbit(dx, dy);
+      }
     } else if (previewPointers.size === 2) {
       const pts = Array.from(previewPointers.values());
       const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -600,8 +623,20 @@ document.getElementById('btn-close-settings').addEventListener('click', () => {
   playUiTone('back');
   returnToMainMenu();
 });
+document.getElementById('btn-settings-mobile-style')?.addEventListener('click', () => {
+  playUiTone('click');
+  const next = loadCarsSave().mobileControlStyle === 'buttons' ? 'wheel' : 'buttons';
+  saveCarsData({ mobileControlStyle: next });
+  updateMobileStyleUI();
+});
 
 // HUD Actions
+els.btnSteerMode?.addEventListener('click', () => {
+  playUiTone('click');
+  const next = loadCarsSave().mobileControlStyle === 'buttons' ? 'wheel' : 'buttons';
+  saveCarsData({ mobileControlStyle: next });
+  updateMobileStyleUI();
+});
 document.getElementById('btn-eject').addEventListener('click', () => session?.triggerDismount(1.0));
 document.getElementById('btn-camera').addEventListener('click', () => {
   const m = cameraCtrl.cycleMode();
@@ -717,6 +752,20 @@ function animate(now) {
     els.hudCombo.textContent = `x${scorer.combo.toFixed(1)}`;
     els.hudSpeed.textContent = `${Math.abs(Math.round(vehicle.speedKmh))} km/h`;
     els.hudTimer.textContent = session.mode.duration > 0 ? `${Math.ceil(session.timeLeft)}s` : 'LIVRE';
+
+    if (session.mode.id === 'race' && mapBuilder.checkpoints.length > 0 && els.hudRaceCp && els.raceArrow) {
+      const idx = Math.min(session.checkpointIndex, mapBuilder.checkpoints.length - 1);
+      els.hudRaceCp.textContent = `${Math.min(session.checkpointIndex + 1, mapBuilder.checkpoints.length)}/${mapBuilder.checkpoints.length}`;
+      const target = mapBuilder.checkpoints[idx]?.pos;
+      if (target) {
+        const vp = vehicle.root.position;
+        const toTargetAngle = Math.atan2(target.x - vp.x, target.z - vp.z);
+        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.root.quaternion);
+        const carAngle = Math.atan2(fwd.x, fwd.z);
+        const relDeg = THREE.MathUtils.radToDeg(carAngle - toTargetAngle);
+        els.raceArrow.style.transform = `rotate(${relDeg.toFixed(0)}deg)`;
+      }
+    }
 
     renderer.render(scene, threeCam);
   } else if (gameState === 'replay' && vehicle && dummy) {

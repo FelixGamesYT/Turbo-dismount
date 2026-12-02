@@ -130,7 +130,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+  padding: calc(10px + var(--safe-top)) max(22px, calc(16px + var(--safe-right))) calc(14px + var(--safe-bottom)) max(18px, calc(14px + var(--safe-left)));
 }
 
 .hud-top {

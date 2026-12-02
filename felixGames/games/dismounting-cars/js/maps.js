@@ -1,41 +1,78 @@
 import * as THREE from '../../../lib/three.module.js';
+import { cloneGLB, loadTexture } from '../../../assets/materials/assetLibrary.js';
 
 export const MAP_CATALOG = [
   {
     id: 'city',
     name: 'CITY MAYHEM',
-    desc: 'Avenidas urbanas, prédios, rampas de salto, barreiras e caixotes.',
-    skyColor: 0x1e293b,
-    fogColor: 0x1e293b,
+    desc: 'Avenidas asfaltadas, arranha-céus envidraçados, árvores, postes, barreiras e rampas.',
+    terrainType: 'Asfalto Urbano & Calçadas',
+    obstacles: 'Barreiras Jersey, Barris, Caixotes e Rampas Metálicas',
+    skyColor: 0x6ba4d9,
+    fogColor: 0x7cb0de,
     groundColor: 0x262b34,
     accentColor: 0xff5a1f,
+    presets: {
+      default: { pos: [34, 22, -32], look: [0, 3, 12] },
+      aerial: { pos: [0, 74, -48], look: [0, 0, 8] },
+      front: { pos: [0, 7, -34], look: [0, 3, 24] },
+      side: { pos: [52, 14, 14], look: [0, 3, 14] },
+      cinematic: { pos: [-38, 16, 46], look: [0, 4, 8] },
+    },
   },
   {
     id: 'night',
     name: 'NIGHT RUSH',
-    desc: 'Rodovia noturna neon com mega-rampas, postes iluminados e turbo pads.',
-    skyColor: 0x050814,
-    fogColor: 0x050814,
+    desc: 'Rodovia noturna iluminada por portais neon, palmeiras, postes e mega-rampas turbo.',
+    terrainType: 'Rodovia Expressa Noturna',
+    obstacles: 'Portais Neon, Postes, Barris Tóxicos e Turbo Pads',
+    skyColor: 0x050918,
+    fogColor: 0x070c1f,
     groundColor: 0x111827,
     accentColor: 0x00e5ff,
+    presets: {
+      default: { pos: [26, 15, -36], look: [0, 3, 14] },
+      aerial: { pos: [0, 72, -40], look: [0, 0, 10] },
+      front: { pos: [0, 6, -38], look: [0, 3, 20] },
+      side: { pos: [44, 12, 10], look: [0, 3, 10] },
+      cinematic: { pos: [-30, 11, 44], look: [0, 3, 6] },
+    },
   },
   {
     id: 'arena',
     name: 'DESTRUCTION ARENA',
-    desc: 'Coliseu de demolição com braço giratório, pirâmide de barris e rampas.',
-    skyColor: 0x181016,
-    fogColor: 0x181016,
+    desc: 'Coliseu industrial de demolição com arquibancadas, rampas inclinadas e braço esmagador.',
+    terrainType: 'Concreto Industrial Reforçado',
+    obstacles: 'Braço Giratório Central, Arquibancadas e Torres de Barris',
+    skyColor: 0x1b131d,
+    fogColor: 0x1e1520,
     groundColor: 0x27272a,
     accentColor: 0xf43f5e,
+    presets: {
+      default: { pos: [38, 22, -38], look: [0, 2, 0] },
+      aerial: { pos: [0, 70, -32], look: [0, 0, 0] },
+      front: { pos: [0, 9, -46], look: [0, 2, 0] },
+      side: { pos: [48, 12, 0], look: [0, 2, 0] },
+      cinematic: { pos: [-34, 14, 34], look: [0, 2, 0] },
+    },
   },
   {
     id: 'desert',
     name: 'DESERT CHAOS',
-    desc: 'Cânion desértico com dunas, pilares rochosos e pontes de acrobacia.',
-    skyColor: 0x3b2214,
-    fogColor: 0x4a2c18,
+    desc: 'Cânion desértico com mesas rochosas, arco natural de pedra, cactos e saltos sobre ponte.',
+    terrainType: 'Areia Ondulada & Rocha de Cânion',
+    obstacles: 'Arco Natural, Mesas Rochosas, Cactos e Ponte de Acrobacia',
+    skyColor: 0xc26e3a,
+    fogColor: 0xba6939,
     groundColor: 0x9a6b3e,
     accentColor: 0xf59e0b,
+    presets: {
+      default: { pos: [36, 18, -32], look: [0, 3, 18] },
+      aerial: { pos: [0, 68, -38], look: [0, 2, 16] },
+      front: { pos: [0, 7, -34], look: [0, 4, 24] },
+      side: { pos: [48, 12, 22], look: [0, 4, 22] },
+      cinematic: { pos: [-34, 13, 46], look: [0, 4, 20] },
+    },
   },
 ];
 
@@ -44,40 +81,41 @@ export function getMapSpec(id) {
 }
 
 export class MapBuilder {
-  constructor(scene, physics) {
+  constructor(scene, physics = null) {
     this.scene = scene;
     this.physics = physics;
     this.mapGroup = new THREE.Group();
     this.scene.add(this.mapGroup);
     this.kinematicUpdaters = [];
-    this.boostPads = [];     // { pos, radius, dir }
-    this.checkpoints = [];   // { pos, radius, mesh }
+    this.boostPads = [];
+    this.checkpoints = [];
+    this.lodObjects = [];
   }
 
-  build(mapId, shadowsEnabled = true) {
+  async build(mapId, shadowsEnabled = true, lodDistance = 150) {
     const spec = getMapSpec(mapId);
     this.scene.background = new THREE.Color(spec.skyColor);
-    this.scene.fog = new THREE.Fog(spec.fogColor, 45, 210);
+    this.scene.fog = new THREE.Fog(spec.fogColor, 55, 220);
 
-    // Lighting
+    // Lighting tailored to each map atmosphere
     const hemi = new THREE.HemisphereLight(
-      mapId === 'night' ? 0x38bdf8 : 0xfef3c7,
-      0x0f172a,
-      mapId === 'night' ? 0.65 : 1.0
+      mapId === 'night' ? 0x38bdf8 : mapId === 'desert' ? 0xfed7aa : 0xe0f2fe,
+      0x1e293b,
+      mapId === 'night' ? 0.65 : 1.05
     );
     this.mapGroup.add(hemi);
 
     const dir = new THREE.DirectionalLight(
-      mapId === 'night' ? 0x93c5fd : 0xfffbeb,
-      mapId === 'night' ? 1.1 : 1.7
+      mapId === 'night' ? 0x93c5fd : mapId === 'desert' ? 0xffedd5 : 0xfffbeb,
+      mapId === 'night' ? 1.0 : 1.85
     );
-    dir.position.set(45, 68, 35);
+    dir.position.set(45, 72, 35);
     dir.castShadow = shadowsEnabled;
     if (shadowsEnabled) {
       dir.shadow.mapSize.set(1024, 1024);
       dir.shadow.camera.near = 5;
-      dir.shadow.camera.far = 180;
-      const d = 65;
+      dir.shadow.camera.far = 190;
+      const d = 70;
       dir.shadow.camera.left = -d;
       dir.shadow.camera.right = d;
       dir.shadow.camera.top = d;
@@ -85,40 +123,73 @@ export class MapBuilder {
     }
     this.mapGroup.add(dir);
 
-    // Ground floor (180 x 180)
-    const groundGeo = new THREE.BoxGeometry(190, 2, 190);
-    const groundMat = new THREE.MeshStandardMaterial({
-      color: spec.groundColor,
-      roughness: 0.85,
-      metalness: 0.1,
-    });
-    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    // Textured Ground Floor
+    const groundTexUrl =
+      mapId === 'desert'
+        ? '../../assets/textures/sand.png'
+        : mapId === 'arena'
+          ? '../../assets/textures/concrete.png'
+          : '../../assets/textures/concrete.png';
+    const groundTex = loadTexture(groundTexUrl, 22, 22);
+    const groundMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(190, 2, 190),
+      new THREE.MeshStandardMaterial({
+        map: groundTex,
+        color: mapId === 'desert' ? 0xeab676 : mapId === 'night' ? 0x334155 : 0x64748b,
+        roughness: 0.88,
+        metalness: 0.08,
+      })
+    );
     groundMesh.position.set(0, -1, 0);
     groundMesh.receiveShadow = true;
     this.mapGroup.add(groundMesh);
-    this.physics.createStaticBox(95, 1, 95, { x: 0, y: -1, z: 0 }, undefined, 0.9, 0.1, 'ground');
+    this.physics?.createStaticBox(95, 1, 95, { x: 0, y: -1, z: 0 }, undefined, 0.9, 0.1, 'ground');
 
-    const grid = new THREE.GridHelper(180, 45, spec.accentColor, 0x334155);
-    grid.position.y = 0.02;
-    this.mapGroup.add(grid);
+    // Paved Asphalt Road Strips where relevant
+    if (mapId === 'city' || mapId === 'night') {
+      const roadTex = loadTexture('../../assets/textures/asphalt.png', 1, 14);
+      const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.72, metalness: 0.1 });
+      const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 175), roadMat);
+      mainRoad.rotation.x = -Math.PI / 2;
+      mainRoad.position.y = 0.03;
+      mainRoad.receiveShadow = true;
+      this.mapGroup.add(mainRoad);
 
-    // Arena Boundary Walls
-    this._addWall(0, 2.5, 92, 92, 2.5, 1.5, 0x334155);
-    this._addWall(0, 2.5, -92, 92, 2.5, 1.5, 0x334155);
-    this._addWall(92, 2.5, 0, 1.5, 2.5, 92, 0x334155);
-    this._addWall(-92, 2.5, 0, 1.5, 2.5, 92, 0x334155);
-
-    if (mapId === 'city') {
-      this._buildCityMayhem();
-    } else if (mapId === 'night') {
-      this._buildNightRush();
-    } else if (mapId === 'arena') {
-      this._buildDestructionArena();
-    } else {
-      this._buildDesertChaos();
+      const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 175), roadMat);
+      crossRoad.rotation.x = -Math.PI / 2;
+      crossRoad.rotation.z = Math.PI / 2;
+      crossRoad.position.set(0, 0.035, 8);
+      crossRoad.receiveShadow = true;
+      this.mapGroup.add(crossRoad);
     }
 
-    // Standard Race Checkpoints loop across the map
+    // Perimeter Guardrails
+    const wallTex = loadTexture('../../assets/textures/hazard.png', 24, 1);
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.7 });
+    [
+      [0, 1.4, 91, 91, 1.4, 1.2],
+      [0, 1.4, -91, 91, 1.4, 1.2],
+      [91, 1.4, 0, 1.2, 1.4, 91],
+      [-91, 1.4, 0, 1.2, 1.4, 91],
+    ].forEach(([x, y, z, hx, hy, hz]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2), wallMat);
+      m.position.set(x, y, z);
+      m.receiveShadow = true;
+      this.mapGroup.add(m);
+      this.physics?.createStaticBox(hx, hy, hz, { x, y, z }, undefined, 0.75, 0.25, 'wall');
+    });
+
+    if (mapId === 'city') {
+      await this._buildCityMayhem(shadowsEnabled, lodDistance);
+    } else if (mapId === 'night') {
+      await this._buildNightRush(shadowsEnabled, lodDistance);
+    } else if (mapId === 'arena') {
+      await this._buildDestructionArena(shadowsEnabled, lodDistance);
+    } else {
+      await this._buildDesertChaos(shadowsEnabled, lodDistance);
+    }
+
+    // Race Checkpoints
     const cpCoords = [
       { x: 0, y: 1.5, z: 28 },
       { x: 35, y: 1.5, z: 45 },
@@ -131,7 +202,7 @@ export class MapBuilder {
     cpCoords.forEach((cp, idx) => {
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(4.2, 0.28, 8, 24),
-        new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x22c55e : 0xfacc15, transparent: true, opacity: 0.78 })
+        new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x22c55e : 0xfacc15, transparent: true, opacity: 0.82 })
       );
       ring.position.set(cp.x, cp.y + 2.2, cp.z);
       ring.visible = false;
@@ -140,50 +211,89 @@ export class MapBuilder {
     });
   }
 
-  _addWall(x, y, z, hx, hy, hz, color = 0x475569) {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
-    );
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.mapGroup.add(mesh);
-    this.physics.createStaticBox(hx, hy, hz, { x, y, z }, undefined, 0.75, 0.25, 'wall');
-    return mesh;
+  async _placeGLBWithLOD(url, x, y, z, yawDeg, scale, shadows, lodDist, colliderBox = null, tag = 'env') {
+    const model = await cloneGLB(url, shadows, shadows);
+    const lod = new THREE.LOD();
+    model.scale.setScalar(scale);
+    lod.addLevel(model, 0);
+
+    // Lightweight LOD far level (empty group beyond draw threshold on mobile)
+    const emptyFar = new THREE.Group();
+    lod.addLevel(emptyFar, lodDist);
+    lod.position.set(x, y, z);
+    lod.rotation.y = THREE.MathUtils.degToRad(yawDeg);
+    this.mapGroup.add(lod);
+    this.lodObjects.push(lod);
+
+    if (colliderBox && this.physics) {
+      const [hx, hy, hz] = colliderBox;
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), lod.rotation.y);
+      this.physics.createStaticBox(
+        hx * scale,
+        hy * scale,
+        hz * scale,
+        { x, y: y + hy * scale, z },
+        { x: q.x, y: q.y, z: q.z, w: q.w },
+        0.75,
+        0.25,
+        tag
+      );
+    }
+    return lod;
   }
 
-  _addRamp(x, y, z, width, length, angleDeg, yawDeg = 0, color = 0xff5a1f) {
-    const thickness = 0.6;
+  async _addRamp(x, y, z, angleDeg, yawDeg = 0, shadows = true) {
+    const ramp = await cloneGLB('../../assets/models/props/ramp_stunt.glb', shadows, shadows);
     const e = new THREE.Euler(THREE.MathUtils.degToRad(-angleDeg), THREE.MathUtils.degToRad(yawDeg), 0, 'YXZ');
     const q = new THREE.Quaternion().setFromEuler(e);
+    ramp.position.set(x, y, z);
+    ramp.quaternion.copy(q);
+    this.mapGroup.add(ramp);
 
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(width, thickness, length),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.2 })
-    );
-    mesh.position.set(x, y, z);
-    mesh.quaternion.copy(q);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    this.mapGroup.add(mesh);
-
-    this.physics.createStaticBox(
-      width * 0.5,
-      thickness * 0.5,
-      length * 0.5,
+    this.physics?.createStaticBox(
+      3.6,
+      0.32,
+      5.5,
       { x, y, z },
       { x: q.x, y: q.y, z: q.z, w: q.w },
-      0.85,
+      0.88,
       0.08,
       'ramp'
     );
   }
 
+  async _addBarrier(x, z, yawDeg, shadows) {
+    await this._placeGLBWithLOD('../../assets/models/props/barrier_jersey.glb', x, 0, z, yawDeg, 1.0, shadows, 160, [1.4, 0.48, 0.35], 'barrier');
+  }
+
+  async _addBarrelStack(cx, cz, rows = 3, shadows = true) {
+    for (let r = 0; r < rows; r++) {
+      for (let i = 0; i < rows - r; i++) {
+        const x = cx + (i - (rows - r - 1) * 0.5) * 0.96;
+        const y = 0.52 + r * 0.98;
+        const barrel = await cloneGLB('../../assets/models/props/barrel_hazard.glb', shadows, shadows);
+        barrel.position.set(x, y, cz);
+        this.mapGroup.add(barrel);
+        this.physics?.createDynamicBox(0.38, 0.48, 0.38, { x, y, z: cz }, undefined, 22, 0.6, 0.4, barrel, 'barrel');
+      }
+    }
+  }
+
+  async _addCrateStack(cx, cz, count = 3, shadows = true) {
+    for (let i = 0; i < count; i++) {
+      const y = 0.45 + i * 0.88;
+      const crate = await cloneGLB('../../assets/models/props/crate_wood.glb', shadows, shadows);
+      crate.position.set(cx, y, cz);
+      this.mapGroup.add(crate);
+      this.physics?.createDynamicBox(0.42, 0.42, 0.42, { x: cx, y, z: cz }, undefined, 24, 0.65, 0.35, crate, 'crate');
+    }
+  }
+
   _addBoostPad(x, z, yawDeg = 0, color = 0x00e5ff) {
+    const tex = loadTexture('../../assets/textures/hazard.png', 1, 2);
     const pad = new THREE.Mesh(
-      new THREE.BoxGeometry(4.2, 0.14, 7.5),
-      new THREE.MeshBasicMaterial({ color })
+      new THREE.BoxGeometry(4.2, 0.12, 7.2),
+      new THREE.MeshStandardMaterial({ map: tex, color, emissive: color, emissiveIntensity: 0.45 })
     );
     pad.position.set(x, 0.08, z);
     pad.rotation.y = THREE.MathUtils.degToRad(yawDeg);
@@ -192,128 +302,140 @@ export class MapBuilder {
     this.boostPads.push({ pos: new THREE.Vector3(x, 0.5, z), radius: 3.6, dir });
   }
 
-  _addProp(x, y, z, size = 0.85, color = 0xd97706, mass = 26, tag = 'crate') {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(size, size, size),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.15 })
-    );
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    this.mapGroup.add(mesh);
-    this.physics.createDynamicBox(size * 0.5, size * 0.5, size * 0.5, { x, y, z }, undefined, mass, 0.6, 0.4, mesh, tag);
-  }
-
-  _addBarrelStack(cx, cz, rows = 3, color = 0xef4444) {
-    for (let r = 0; r < rows; r++) {
-      for (let i = 0; i < rows - r; i++) {
-        const x = cx + (i - (rows - r - 1) * 0.5) * 1.1;
-        const y = 0.6 + r * 1.08;
-        this._addProp(x, y, cz, 0.95, color, 22, 'barrel');
-      }
-    }
-  }
-
-  _buildCityMayhem() {
-    // Skyscrapers around avenues
-    const buildings = [
-      [-32, 16, 40, 10, 16, 10, 0x334155],
-      [32, 22, 42, 10, 22, 10, 0x1e293b],
-      [-34, 18, -32, 11, 18, 11, 0x475569],
-      [36, 15, -34, 12, 15, 12, 0x334155],
-      [0, 14, 65, 18, 14, 8, 0x1e293b],
+  async _buildCityMayhem(shadows, lodDist) {
+    const towers = [
+      ['building_tower', -24, 34, 0, 1.3],
+      ['building_tower', 26, 36, 90, 1.5],
+      ['building_midrise', -24, -24, 0, 1.2],
+      ['building_midrise', 26, -24, 180, 1.3],
+      ['building_tower', -48, 8, 90, 1.2],
+      ['building_midrise', 50, 8, -90, 1.25],
     ];
-    buildings.forEach(([x, y, z, hx, hy, hz, c]) => this._addWall(x, y, z, hx, hy, hz, c));
+    for (const [model, x, z, yaw, sc] of towers) {
+      await this._placeGLBWithLOD(`../../assets/models/environment/${model}.glb`, x, 0, z, yaw, sc, shadows, lodDist + 40, [4.6, 12, 4.6], 'building');
+    }
 
-    // Jump ramps & platforms
-    this._addRamp(0, 1.3, 24, 7.5, 11, 19, 0, 0xf97316);
-    this._addRamp(0, 1.3, -26, 7.5, 11, 19, 180, 0xf97316);
-    this._addRamp(30, 1.4, 8, 6.5, 12, 21, 90, 0x0ea5e9);
-    this._addWall(0, 1.6, 45, 7, 1.6, 7, 0x475569); // Stunt platform
+    // Urban Oak Trees & Streetlights lining avenues
+    const trees = [
+      [-11, 18], [11, 18], [-11, -12], [11, -12], [-22, 18], [22, 18], [-32, -8], [32, -8],
+    ];
+    for (const [tx, tz] of trees) {
+      await this._placeGLBWithLOD('../../assets/models/environment/tree_oak.glb', tx, 0, tz, Math.random() * 360, 1.15, shadows, lodDist, [0.45, 2.2, 0.45], 'tree');
+    }
 
-    this._addBoostPad(0, 11, 0, 0xf97316);
-    this._addBoostPad(18, 8, 90, 0x0ea5e9);
+    for (let z = -30; z <= 45; z += 25) {
+      await this._placeGLBWithLOD('../../assets/models/environment/streetlight.glb', -8.2, 0, z, 0, 1.0, false, lodDist);
+      await this._placeGLBWithLOD('../../assets/models/environment/streetlight.glb', 8.2, 0, z, 180, 1.0, false, lodDist);
+    }
 
-    this._addBarrelStack(0, 38, 3, 0xef4444);
-    this._addBarrelStack(-16, 18, 3, 0xf59e0b);
-    this._addBarrelStack(16, -24, 3, 0xef4444);
+    await this._addBarrier(-14, 4, 90, shadows);
+    await this._addBarrier(14, 12, 90, shadows);
+    await this._addRamp(0, 1.3, 24, 19, 0, shadows);
+    await this._addRamp(0, 1.3, -26, 19, 180, shadows);
+    await this._addRamp(28, 1.4, 8, 21, 90, shadows);
+
+    this._addBoostPad(0, 10, 0, 0xf97316);
+    this._addBoostPad(17, 8, 90, 0x0ea5e9);
+
+    await this._addBarrelStack(0, 38, 3, shadows);
+    await this._addBarrelStack(-16, 18, 3, shadows);
+    await this._addCrateStack(14, -18, 3, shadows);
   }
 
-  _buildNightRush() {
-    // Neon pillars & streetlights
-    for (let z = -60; z <= 60; z += 24) {
-      this._addWall(-14, 4, z, 0.8, 4, 0.8, 0x0ea5e9);
-      this._addWall(14, 4, z, 0.8, 4, 0.8, 0xd946ef);
+  async _buildNightRush(shadows, lodDist) {
+    // Neon Highway Arches
+    for (let z = -32; z <= 56; z += 22) {
+      await this._placeGLBWithLOD('../../assets/models/environment/neon_arch.glb', 0, 0, z, 0, 1.0, false, lodDist + 30);
     }
-    this._addRamp(0, 1.6, 22, 8.5, 13, 22, 0, 0x06b6d4);
-    this._addRamp(0, 1.6, 54, 8.5, 13, 22, 180, 0xd946ef);
-    this._addRamp(-28, 1.5, -10, 7, 11, 20, 0, 0x22d3ee);
+    // Palm trees & background skyline
+    for (let z = -42; z <= 48; z += 18) {
+      await this._placeGLBWithLOD('../../assets/models/environment/tree_palm.glb', -12.5, 0, z, 20, 1.05, shadows, lodDist);
+      await this._placeGLBWithLOD('../../assets/models/environment/tree_palm.glb', 12.5, 0, z, 200, 1.05, shadows, lodDist);
+    }
+    await this._placeGLBWithLOD('../../assets/models/environment/building_tower.glb', -32, 0, 28, 0, 1.4, shadows, lodDist + 50, [4.6, 12, 4.6]);
+    await this._placeGLBWithLOD('../../assets/models/environment/building_tower.glb', 32, 0, -18, 90, 1.4, shadows, lodDist + 50, [4.6, 12, 4.6]);
+
+    await this._addRamp(0, 1.4, 22, 21, 0, shadows);
+    await this._addRamp(0, 1.4, 54, 21, 180, shadows);
+    await this._addRamp(-28, 1.4, -10, 20, 0, shadows);
 
     this._addBoostPad(0, 8, 0, 0x00e5ff);
     this._addBoostPad(0, -18, 180, 0xd946ef);
     this._addBoostPad(-28, -28, 0, 0x00e5ff);
 
-    this._addBarrelStack(0, 36, 4, 0x06b6d4);
-    this._addBarrelStack(22, 18, 3, 0xd946ef);
+    await this._addBarrelStack(0, 36, 4, shadows);
+    await this._addCrateStack(20, 16, 3, shadows);
   }
 
-  _buildDestructionArena() {
-    // Sloped perimeter walls / banked corners
-    this._addRamp(0, 2.2, 58, 22, 12, 26, 180, 0xf43f5e);
-    this._addRamp(0, 2.2, -58, 22, 12, 26, 0, 0xf43f5e);
-    this._addRamp(58, 2.2, 0, 22, 12, 26, -90, 0xf43f5e);
-    this._addRamp(-58, 2.2, 0, 22, 12, 26, 90, 0xf43f5e);
+  async _buildDestructionArena(shadows, lodDist) {
+    // 4 Stadium Grandstands around coliseum
+    await this._placeGLBWithLOD('../../assets/models/environment/arena_grandstand.glb', 0, 0, 68, 180, 1.5, shadows, lodDist + 40);
+    await this._placeGLBWithLOD('../../assets/models/environment/arena_grandstand.glb', 0, 0, -68, 0, 1.5, shadows, lodDist + 40);
+    await this._placeGLBWithLOD('../../assets/models/environment/arena_grandstand.glb', 68, 0, 0, -90, 1.5, shadows, lodDist + 40);
+    await this._placeGLBWithLOD('../../assets/models/environment/arena_grandstand.glb', -68, 0, 0, 90, 1.5, shadows, lodDist + 40);
 
-    // Central cross-ramps
-    this._addRamp(0, 1.2, 18, 7, 9, 20, 0, 0xf59e0b);
-    this._addRamp(0, 1.2, -18, 7, 9, 20, 180, 0xf59e0b);
-    this._addBoostPad(0, 6, 0, 0xf43f5e);
+    await this._addRamp(0, 1.3, 22, 20, 0, shadows);
+    await this._addRamp(0, 1.3, -22, 20, 180, shadows);
+    await this._addRamp(24, 1.3, 0, 20, -90, shadows);
+    await this._addRamp(-24, 1.3, 0, 20, 90, shadows);
+    this._addBoostPad(0, 7, 0, 0xf43f5e);
 
-    // Rotating Kinematic Sweeper Arm in the center!
-    const armMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(22, 1.1, 1.3),
-      new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x4c0519, metalness: 0.6, roughness: 0.3 })
-    );
+    // Sculpted GLB Rotating Sweeper Rig
+    const armMesh = await cloneGLB('../../assets/models/props/sweeper_rig.glb', shadows, shadows);
     armMesh.position.set(0, 1.15, 0);
-    armMesh.castShadow = true;
     this.mapGroup.add(armMesh);
-    const { body: armBody } = this.physics.createKinematicBox(11, 0.55, 0.65, { x: 0, y: 1.15, z: 0 }, undefined, 'sweeper');
+    const armBody = this.physics?.createKinematicBox(11, 0.55, 0.65, { x: 0, y: 1.15, z: 0 }, undefined, 'sweeper')?.body;
 
     let angle = 0;
     this.kinematicUpdaters.push((dt) => {
-      angle += dt * 1.45;
+      angle += dt * 1.4;
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
       armMesh.quaternion.copy(q);
-      armBody.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
+      armBody?.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
     });
 
-    this._addBarrelStack(16, 16, 4, 0xfbbf24);
-    this._addBarrelStack(-16, -16, 4, 0xef4444);
+    await this._addBarrelStack(16, 16, 4, shadows);
+    await this._addBarrelStack(-16, -16, 4, shadows);
+    await this._addCrateStack(-16, 16, 3, shadows);
   }
 
-  _buildDesertChaos() {
-    // Canyon rock pillars
-    [
-      [-26, 7, 25, 4.5, 7, 4.5],
-      [28, 9, 22, 5.5, 9, 5.5],
-      [-30, 8, -28, 5, 8, 5],
-      [26, 6, -32, 4, 6, 4],
-    ].forEach(([x, y, z, hx, hy, hz]) => this._addWall(x, y, z, hx, hy, hz, 0x7c2d12));
+  async _buildDesertChaos(shadows, lodDist) {
+    // Sculpted Mesas, Natural Stone Arch & Saguaro Cacti
+    await this._placeGLBWithLOD('../../assets/models/environment/canyon_arch.glb', 0, 0, 34, 90, 1.25, shadows, lodDist + 50);
+    const mesas = [
+      [-26, 25, 25, 1.4],
+      [28, 22, -40, 1.6],
+      [-30, -28, 60, 1.5],
+      [26, -32, 120, 1.2],
+    ];
+    for (const [mx, mz, yaw, sc] of mesas) {
+      await this._placeGLBWithLOD('../../assets/models/environment/rock_mesa.glb', mx, 0, mz, yaw, sc, shadows, lodDist + 40, [3.6, 3.2, 3.6], 'rock');
+    }
 
-    // Dune ramps + elevated bridge
-    this._addRamp(0, 1.6, 20, 8, 12, 20, 0, 0xd97706);
-    this._addWall(0, 3.1, 35, 4, 0.4, 9, 0x92400e); // Stunt bridge deck
-    this._addRamp(0, 1.6, 50, 8, 12, 20, 180, 0xd97706);
+    const cacti = [
+      [-10, 14], [12, 18], [-15, -10], [18, -14], [-22, 42], [20, 40],
+    ];
+    for (const [cx, cz] of cacti) {
+      await this._placeGLBWithLOD('../../assets/models/environment/cactus_saguaro.glb', cx, 0, cz, Math.random() * 360, 1.15, shadows, lodDist, [0.4, 1.6, 0.4], 'cactus');
+    }
 
+    await this._addRamp(0, 1.4, 20, 21, 0, shadows);
+    await this._addRamp(0, 1.4, 48, 21, 180, shadows);
     this._addBoostPad(0, 7, 0, 0xf59e0b);
     this._addBoostPad(-15, -18, 45, 0xf59e0b);
 
-    this._addBarrelStack(12, 34, 3, 0xf59e0b);
-    this._addBarrelStack(-12, -20, 3, 0xb45309);
+    await this._addBarrelStack(12, 34, 3, shadows);
+    await this._addCrateStack(-12, -20, 3, shadows);
   }
 
-  update(dt, vehicle) {
+  update(dt, vehicle, camera = null) {
     for (let i = 0; i < this.kinematicUpdaters.length; i++) {
       this.kinematicUpdaters[i](dt);
+    }
+    if (camera) {
+      for (let i = 0; i < this.lodObjects.length; i++) {
+        this.lodObjects[i].update(camera);
+      }
     }
     if (vehicle?.body) {
       const vp = vehicle.root.position;
@@ -342,5 +464,6 @@ export class MapBuilder {
     this.kinematicUpdaters = [];
     this.boostPads = [];
     this.checkpoints = [];
+    this.lodObjects = [];
   }
 }

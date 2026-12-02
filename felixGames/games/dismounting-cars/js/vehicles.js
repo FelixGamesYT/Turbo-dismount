@@ -1,11 +1,17 @@
 import * as THREE from '../../../lib/three.module.js';
 import RAPIER from '../../../lib/rapier.mjs';
+import {
+  cloneGLB,
+  applyVehicleCustomization,
+  prepareDeformableChassis,
+  deformMeshAtLocalPoint,
+} from '../../../assets/materials/assetLibrary.js';
 
 export const VEHICLE_CATALOG = [
   {
     id: 'compact',
     name: 'Compacto Urbano',
-    desc: 'Ágil, leve e perfeito para manobras rápidas.',
+    desc: 'Ágil, leve e perfeito para manobras rápidas em centros urbanos.',
     mass: 920,
     engineForce: 15500,
     maxSpeed: 38,
@@ -14,8 +20,11 @@ export const VEHICLE_CATALOG = [
     suspStiff: 28000,
     suspDamp: 2600,
     suspRest: 0.42,
+    suspType: 'MacPherson Independente',
+    handling: 'Direção rápida e raio de giro curto',
+    accelRating: '7.8 / 10',
     size: [1.75, 0.58, 3.55],
-    cabinSize: [1.52, 0.54, 1.75],
+    cabinSize: [1.42, 0.54, 1.75],
     cabinOffset: [0, 0.52, -0.15],
     wheelRadius: 0.34,
     wheelWidth: 0.24,
@@ -37,8 +46,11 @@ export const VEHICLE_CATALOG = [
     suspStiff: 34000,
     suspDamp: 3200,
     suspRest: 0.45,
+    suspType: 'Multi-Link Conforto',
+    handling: 'Estabilidade direcional e frenagem firme',
+    accelRating: '8.1 / 10',
     size: [1.86, 0.56, 4.35],
-    cabinSize: [1.62, 0.52, 2.05],
+    cabinSize: [1.52, 0.52, 2.05],
     cabinOffset: [0, 0.5, -0.12],
     wheelRadius: 0.36,
     wheelWidth: 0.25,
@@ -51,7 +63,7 @@ export const VEHICLE_CATALOG = [
   {
     id: 'sports',
     name: 'Super Esportivo',
-    desc: 'Aceleração explosiva, centro de gravidade baixo e alta velocidade.',
+    desc: 'Aceleração explosiva, centro de gravidade baixo e aerofólio GT.',
     mass: 1120,
     engineForce: 28000,
     maxSpeed: 58,
@@ -60,8 +72,11 @@ export const VEHICLE_CATALOG = [
     suspStiff: 42000,
     suspDamp: 3800,
     suspRest: 0.34,
+    suspType: 'Double Wishbone Esportiva',
+    handling: 'Aderência extrema em alta velocidade',
+    accelRating: '9.5 / 10',
     size: [1.96, 0.44, 4.3],
-    cabinSize: [1.56, 0.4, 1.65],
+    cabinSize: [1.46, 0.4, 1.65],
     cabinOffset: [0, 0.38, -0.25],
     wheelRadius: 0.35,
     wheelWidth: 0.3,
@@ -75,7 +90,7 @@ export const VEHICLE_CATALOG = [
   {
     id: 'vintage',
     name: 'Clássico 1968',
-    desc: 'Suspensão macia, carroceria pesada e derrapagens estilosas.',
+    desc: 'Muscle cupê clássico com cromados, suspensão macia e drift natural.',
     mass: 1450,
     engineForce: 22500,
     maxSpeed: 42,
@@ -84,8 +99,11 @@ export const VEHICLE_CATALOG = [
     suspStiff: 24000,
     suspDamp: 2100,
     suspRest: 0.52,
+    suspType: 'Molas Helicoidais Clássicas',
+    handling: 'Traseira solta ideal para derrapagens',
+    accelRating: '7.9 / 10',
     size: [1.92, 0.58, 4.5],
-    cabinSize: [1.64, 0.52, 1.9],
+    cabinSize: [1.54, 0.52, 1.9],
     cabinOffset: [0, 0.52, -0.25],
     wheelRadius: 0.38,
     wheelWidth: 0.24,
@@ -98,7 +116,7 @@ export const VEHICLE_CATALOG = [
   {
     id: 'pickup',
     name: 'Picape 4x4',
-    desc: 'Torque bruto, suspensão alta e força de impacto massiva.',
+    desc: 'Torque bruto, suspensão elevada e força de impacto massiva.',
     mass: 1850,
     engineForce: 31000,
     maxSpeed: 43,
@@ -107,8 +125,11 @@ export const VEHICLE_CATALOG = [
     suspStiff: 46000,
     suspDamp: 4100,
     suspRest: 0.58,
+    suspType: 'Feixe Reforçado Off-Road',
+    handling: 'Tração integral robusta em rampas e dunas',
+    accelRating: '8.4 / 10',
     size: [2.04, 0.68, 4.75],
-    cabinSize: [1.84, 0.62, 1.65],
+    cabinSize: [1.66, 0.62, 1.65],
     cabinOffset: [0, 0.62, 0.45],
     wheelRadius: 0.46,
     wheelWidth: 0.32,
@@ -121,7 +142,7 @@ export const VEHICLE_CATALOG = [
   {
     id: 'truck',
     name: 'Caminhão Pesado',
-    desc: 'Inércia colossal capaz de esmagar obstáculos e lançar peças.',
+    desc: 'Inércia colossal capaz de esmagar barreiras e lançar destroços.',
     mass: 3400,
     engineForce: 49000,
     maxSpeed: 36,
@@ -130,8 +151,11 @@ export const VEHICLE_CATALOG = [
     suspStiff: 78000,
     suspDamp: 6800,
     suspRest: 0.62,
+    suspType: 'Pneumática Pesada',
+    handling: 'Direção pesada com momento de impacto máximo',
+    accelRating: '6.8 / 10',
     size: [2.35, 0.88, 5.9],
-    cabinSize: [2.2, 1.15, 1.95],
+    cabinSize: [1.95, 1.15, 1.95],
     cabinOffset: [0, 0.95, 1.55],
     wheelRadius: 0.54,
     wheelWidth: 0.36,
@@ -144,7 +168,7 @@ export const VEHICLE_CATALOG = [
   {
     id: 'buggy',
     name: 'Buggy Duna',
-    desc: 'Gaiola aberta, suspensão de longo curso e saltos absurdos.',
+    desc: 'Gaiola tubular aberta, suspensão de longo curso e saltos extremos.',
     mass: 780,
     engineForce: 19500,
     maxSpeed: 49,
@@ -153,6 +177,9 @@ export const VEHICLE_CATALOG = [
     suspStiff: 24000,
     suspDamp: 2400,
     suspRest: 0.68,
+    suspType: 'Braço Longo Baja',
+    handling: 'Leve e responsivo no ar e em terreno irregular',
+    accelRating: '8.9 / 10',
     size: [1.85, 0.46, 3.65],
     cabinSize: [1.45, 0.56, 1.6],
     cabinOffset: [0, 0.48, -0.15],
@@ -163,11 +190,12 @@ export const VEHICLE_CATALOG = [
     defaultColor: '#eab308',
     openTop: true,
     hasBed: false,
+    spoiler: true,
   },
   {
     id: 'race',
     name: 'Fórmula Turbo',
-    desc: 'Máquina de corrida extrema com velocidade máxima absurda.',
+    desc: 'Monoposto de corrida com asas aerodinâmicas e velocidade máxima extrema.',
     mass: 840,
     engineForce: 32000,
     maxSpeed: 66,
@@ -176,6 +204,9 @@ export const VEHICLE_CATALOG = [
     suspStiff: 48000,
     suspDamp: 4200,
     suspRest: 0.32,
+    suspType: 'Pushrod Competição',
+    handling: 'Precisão cirúrgica e downforce agressivo',
+    accelRating: '9.9 / 10',
     size: [1.98, 0.36, 4.6],
     cabinSize: [0.95, 0.38, 1.4],
     cabinOffset: [0, 0.34, -0.25],
@@ -194,6 +225,17 @@ export function getVehicleSpec(id) {
   return VEHICLE_CATALOG.find((v) => v.id === id) || VEHICLE_CATALOG[0];
 }
 
+export async function createVehicleVisualGLB(spec, customization, shadows = true) {
+  const url = `../../assets/models/vehicles/${spec.id}.glb`;
+  const model = await cloneGLB(url, shadows, shadows);
+  applyVehicleCustomization(
+    model,
+    customization?.color || spec.defaultColor,
+    customization?.rimColor || '#e2e8f0'
+  );
+  return model;
+}
+
 export class VehicleRig {
   constructor(scene, physics, spec, customization, spawnPos = { x: 0, y: 2.0, z: 0 }, spawnYaw = 0) {
     this.scene = scene;
@@ -208,12 +250,12 @@ export class VehicleRig {
     this.root = new THREE.Group();
     this.scene.add(this.root);
 
-    this.detachables = {}; // key -> { mesh, detached, hp, halfExtents, localPos }
-    this.wheels = [];      // { group, mesh, localAnchor, isFront, side, spinAngle, steerAngle, detached, grounded, compression }
+    this.chassisMesh = null;
+    this.detachables = {};
+    this.wheels = [];
     this.windshieldMesh = null;
     this.windshieldBroken = false;
-    this.headlights = [];
-    this.brakeLights = [];
+    this.brakeLightsMesh = null;
     this.speedKmh = 0;
     this.isAirborne = false;
     this.isSkidding = false;
@@ -221,7 +263,79 @@ export class VehicleRig {
     this.seatWorldPos = new THREE.Vector3();
 
     this._buildPhysicsBody(spawnPos, spawnYaw);
-    this._buildVisualMesh();
+  }
+
+  async loadVisualModel(shadows = true) {
+    const model = await createVehicleVisualGLB(this.spec, this.customization, shadows);
+
+    // Extract chassis for real-time vertex denting
+    this.chassisMesh = model.getObjectByName('chassis_body');
+    if (this.chassisMesh) {
+      prepareDeformableChassis(this.chassisMesh);
+    }
+
+    this.windshieldMesh = model.getObjectByName('windshield');
+    this.brakeLightsMesh = model.getObjectByName('taillights');
+
+    const [sx, sy, sz] = this.spec.size;
+    const registerDetachable = (key, nodeName, halfExtents, mass = 24) => {
+      const mesh = model.getObjectByName(nodeName);
+      if (!mesh) return;
+      this.detachables[key] = {
+        key,
+        mesh,
+        halfExtents,
+        mass,
+        detached: false,
+      };
+    };
+
+    registerDetachable('frontBumper', 'bumper_front', [sx * 0.48, 0.12, 0.14], 26);
+    registerDetachable('rearBumper', 'bumper_rear', [sx * 0.48, 0.12, 0.14], 24);
+    registerDetachable('hood', 'hood', [sx * 0.38, 0.08, sz * 0.16], 22);
+    registerDetachable('leftDoor', 'door_left', [0.08, sy * 0.36, sz * 0.16], 22);
+    registerDetachable('rightDoor', 'door_right', [0.08, sy * 0.36, sz * 0.16], 22);
+
+    // Extract 4 sculpted wheels into independent world-space steerGroups
+    const wb = this.spec.wheelBase;
+    const tw = this.spec.trackWidth;
+    const wheelKeys = [
+      { key: 'wheel_fl', x: -tw, z: wb, front: true },
+      { key: 'wheel_fr', x: tw, z: wb, front: true },
+      { key: 'wheel_rl', x: -tw, z: -wb, front: false },
+      { key: 'wheel_rr', x: tw, z: -wb, front: false },
+    ];
+
+    wheelKeys.forEach((wk) => {
+      const wheelObj = model.getObjectByName(wk.key);
+      const steerGroup = new THREE.Group();
+      const spinMesh = new THREE.Group();
+      steerGroup.add(spinMesh);
+      this.scene.add(steerGroup);
+
+      if (wheelObj) {
+        wheelObj.parent?.remove(wheelObj);
+        wheelObj.position.set(0, 0, 0);
+        wheelObj.rotation.set(0, 0, 0);
+        spinMesh.add(wheelObj);
+      }
+
+      this.wheels.push({
+        key: wk.key,
+        steerGroup,
+        spinMesh,
+        localAnchor: new THREE.Vector3(wk.x, -sy * 0.1, wk.z),
+        isFront: wk.front,
+        side: Math.sign(wk.x),
+        spinAngle: 0,
+        steerAngle: 0,
+        detached: false,
+        grounded: false,
+        compression: 0,
+      });
+    });
+
+    this.root.add(model);
   }
 
   _buildPhysicsBody(spawnPos, spawnYaw) {
@@ -245,206 +359,17 @@ export class VehicleRig {
     this.physics.registerColliderMeta(this.collider, { tag: 'vehicle', body: this.body, vehicle: this });
   }
 
-  _buildVisualMesh() {
-    const [sx, sy, sz] = this.spec.size;
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: this.paintColor,
-      metalness: 0.45,
-      roughness: 0.32,
-    });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.4, roughness: 0.6 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x93c5fd,
-      transparent: true,
-      opacity: 0.52,
-      roughness: 0.1,
-      metalness: 0.1,
-    });
-
-    // Main chassis core
-    const chassisMesh = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.94, sy, sz * 0.86), bodyMat);
-    chassisMesh.castShadow = true;
-    chassisMesh.receiveShadow = true;
-    this.root.add(chassisMesh);
-
-    // Cabin / Rollcage
-    const [cx, cy, cz] = this.spec.cabinSize;
-    const [ox, oy, oz] = this.spec.cabinOffset;
-    if (this.spec.openTop) {
-      const cage = new THREE.Mesh(
-        new THREE.BoxGeometry(cx, cy, cz),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, wireframe: true })
-      );
-      cage.position.set(ox, oy, oz);
-      this.root.add(cage);
-    } else {
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(cx, cy, cz), bodyMat);
-      cabin.position.set(ox, oy, oz);
-      cabin.castShadow = true;
-      this.root.add(cabin);
-
-      // Windshield
-      const ws = new THREE.Mesh(new THREE.BoxGeometry(cx * 0.9, cy * 0.72, 0.08), glassMat);
-      ws.position.set(ox, oy + 0.02, oz + cz * 0.51);
-      ws.rotation.x = -0.28;
-      this.root.add(ws);
-      this.windshieldMesh = ws;
-
-      // Rear glass
-      const rg = new THREE.Mesh(new THREE.BoxGeometry(cx * 0.86, cy * 0.65, 0.08), glassMat);
-      rg.position.set(ox, oy + 0.02, oz - cz * 0.51);
-      rg.rotation.x = 0.22;
-      this.root.add(rg);
-    }
-
-    // Spoiler for sports/race
-    if (this.spec.spoiler) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.96, 0.08, 0.34), darkMat);
-      wing.position.set(0, sy * 0.5 + 0.38, -sz * 0.44);
-      const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.14), darkMat);
-      strutL.position.set(-sx * 0.3, sy * 0.5 + 0.18, -sz * 0.44);
-      const strutR = strutL.clone();
-      strutR.position.x = sx * 0.3;
-      this.root.add(wing, strutL, strutR);
-    }
-
-    // Pickup/Truck cargo bed walls
-    if (this.spec.hasBed) {
-      const bedL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, sz * 0.42), bodyMat);
-      bedL.position.set(-sx * 0.45, sy * 0.5 + 0.2, -sz * 0.24);
-      const bedR = bedL.clone();
-      bedR.position.x = sx * 0.45;
-      this.root.add(bedL, bedR);
-    }
-
-    // Headlights & Taillights
-    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    [-sx * 0.34, sx * 0.34].forEach((lx) => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), hlMat);
-      hl.position.set(lx, 0.06, sz * 0.44);
-      this.root.add(hl);
-      this.headlights.push(hl);
-
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.08), tlMat);
-      tl.position.set(lx, 0.08, -sz * 0.44);
-      this.root.add(tl);
-      this.brakeLights.push(tl);
-    });
-
-    // --- Detachable Parts ---
-    const registerDetachable = (key, geo, mat, localPos, halfExtents, mass = 22) => {
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(localPos);
-      mesh.castShadow = true;
-      this.root.add(mesh);
-      this.detachables[key] = {
-        key,
-        mesh,
-        localPos: localPos.clone(),
-        halfExtents,
-        mass,
-        hp: 1.0,
-        detached: false,
-      };
-    };
-
-    // Front & Rear Bumpers
-    registerDetachable(
-      'frontBumper',
-      new THREE.BoxGeometry(sx * 0.98, 0.24, 0.24),
-      chromeMat,
-      new THREE.Vector3(0, -sy * 0.18, sz * 0.49),
-      [sx * 0.49, 0.12, 0.12],
-      28
-    );
-    registerDetachable(
-      'rearBumper',
-      new THREE.BoxGeometry(sx * 0.98, 0.24, 0.22),
-      chromeMat,
-      new THREE.Vector3(0, -sy * 0.18, -sz * 0.49),
-      [sx * 0.49, 0.12, 0.11],
-      26
-    );
-
-    // Hood
-    registerDetachable(
-      'hood',
-      new THREE.BoxGeometry(sx * 0.86, 0.09, sz * 0.28),
-      bodyMat,
-      new THREE.Vector3(0, sy * 0.52, sz * 0.28),
-      [sx * 0.43, 0.05, sz * 0.14],
-      24
-    );
-
-    // Left & Right Doors
-    registerDetachable(
-      'leftDoor',
-      new THREE.BoxGeometry(0.1, sy * 0.88, sz * 0.34),
-      bodyMat,
-      new THREE.Vector3(-sx * 0.49, 0.04, 0.02),
-      [0.06, sy * 0.44, sz * 0.17],
-      22
-    );
-    registerDetachable(
-      'rightDoor',
-      new THREE.BoxGeometry(0.1, sy * 0.88, sz * 0.34),
-      bodyMat,
-      new THREE.Vector3(sx * 0.49, 0.04, 0.02),
-      [0.06, sy * 0.44, sz * 0.17],
-      22
-    );
-
-    // --- 4 Wheels (with Tires & Rims) ---
-    const r = this.spec.wheelRadius;
-    const w = this.spec.wheelWidth;
-    const wb = this.spec.wheelBase;
-    const tw = this.spec.trackWidth;
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, metalness: 0.1 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: this.rimColor, roughness: 0.28, metalness: 0.78 });
-
-    const wheelSpecs = [
-      { key: 'wheel_fl', x: -tw, z: wb, front: true },
-      { key: 'wheel_fr', x: tw, z: wb, front: true },
-      { key: 'wheel_rl', x: -tw, z: -wb, front: false },
-      { key: 'wheel_rr', x: tw, z: -wb, front: false },
-    ];
-
-    wheelSpecs.forEach((ws) => {
-      const steerGroup = new THREE.Group();
-      steerGroup.position.set(ws.x, -sy * 0.25, ws.z);
-      this.scene.add(steerGroup);
-
-      const spinMesh = new THREE.Group();
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), tireMat);
-      tire.rotation.z = Math.PI / 2;
-      tire.castShadow = true;
-
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 10), rimMat);
-      rim.rotation.z = Math.PI / 2;
-
-      const hubSpoke = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, r * 0.95, r * 0.18), darkMat);
-      spinMesh.add(tire, rim, hubSpoke);
-      steerGroup.add(spinMesh);
-
-      this.wheels.push({
-        key: ws.key,
-        steerGroup,
-        spinMesh,
-        localAnchor: new THREE.Vector3(ws.x, -sy * 0.1, ws.z),
-        isFront: ws.front,
-        side: Math.sign(ws.x),
-        spinAngle: 0,
-        steerAngle: 0,
-        detached: false,
-        grounded: false,
-        compression: 0,
-      });
-    });
+  applyDent(worldPoint, worldDir, intensity) {
+    if (!this.chassisMesh) return false;
+    this.chassisMesh.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(this.chassisMesh.matrixWorld).invert();
+    const localPoint = worldPoint.clone().applyMatrix4(inv);
+    const rotInv = new THREE.Quaternion().copy(this.root.quaternion).invert();
+    const localDir = worldDir.clone().applyQuaternion(rotInv).normalize();
+    return deformMeshAtLocalPoint(this.chassisMesh, localPoint, localDir, intensity);
   }
 
-  applyControls(dt, input, timeScale = 1.0) {
+  applyControls(dt, input) {
     if (!this.body) return;
 
     const t = this.body.translation();
@@ -454,7 +379,6 @@ export class VehicleRig {
     this.root.position.set(t.x, t.y, t.z);
     this.root.quaternion.copy(quat);
 
-    // Seat position for ragdoll dummy
     const [ox, oy, oz] = this.spec.cabinOffset;
     this.seatWorldPos.set(ox, oy - 0.05, oz + 0.05).applyQuaternion(quat).add(this.root.position);
 
@@ -467,11 +391,10 @@ export class VehicleRig {
     const forwardSpeed = velVec.dot(localForward);
     this.speedKmh = forwardSpeed * 3.6;
 
-    // Brake light glow
     const braking = input.brake || input.throttle < 0;
-    this.brakeLights.forEach((tl) => {
-      tl.material.color.setHex(braking ? 0xff2222 : 0x7f1d1d);
-    });
+    if (this.brakeLightsMesh?.material) {
+      this.brakeLightsMesh.material.emissiveIntensity = braking ? 2.2 : 0.6;
+    }
 
     const steerTarget = input.steer * this.spec.steerMax;
     const suspRest = this.spec.suspRest;
@@ -529,12 +452,10 @@ export class VehicleRig {
           true
         );
 
-        // Wheel direction vectors
         const wheelQuat = quat.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), w.steerAngle));
         const wFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(wheelQuat).normalize();
         const wRight = new THREE.Vector3(1, 0, 0).applyQuaternion(wheelQuat).normalize();
 
-        // Point velocity at contact
         const av = this.body.angvel();
         const rVec = worldAnchor.clone().sub(this.root.position);
         const pointVel = new THREE.Vector3(
@@ -543,7 +464,6 @@ export class VehicleRig {
           lv.z + (av.x * rVec.y - av.y * rVec.x)
         );
 
-        // Drive force
         const maxSpd = this.spec.maxSpeed * this.turboMult;
         let driveMag = 0;
         if (input.throttle > 0 && forwardSpeed < maxSpd) {
@@ -556,8 +476,6 @@ export class VehicleRig {
         }
 
         const driveImpulse = wFwd.clone().multiplyScalar(driveMag * dt);
-
-        // Lateral tire friction
         const latSpeed = pointVel.dot(wRight);
         lateralSlide = Math.max(lateralSlide, Math.abs(latSpeed));
         const gripFactor = input.brake && !w.isFront ? 0.35 : this.spec.grip;
@@ -571,7 +489,6 @@ export class VehicleRig {
           true
         );
 
-        // Position wheel mesh at ground contact
         const wheelPos = worldAnchor.clone().addScaledVector(rayDir, Math.max(0.05, distToGround - wheelR));
         w.steerGroup.position.copy(wheelPos);
       } else {
@@ -591,7 +508,6 @@ export class VehicleRig {
     this.isAirborne = groundedCount === 0;
     this.isSkidding = groundedCount > 0 && (lateralSlide > 6.2 || (input.brake && Math.abs(forwardSpeed) > 5));
 
-    // Gentle airborne pitch/roll control so stunts feel fun
     if (this.isAirborne && (Math.abs(input.steer) > 0.05 || Math.abs(input.throttle) > 0.05)) {
       const airTorque = new THREE.Vector3()
         .addScaledVector(localRight, -input.throttle * this.spec.mass * 2.2 * dt)
@@ -599,7 +515,6 @@ export class VehicleRig {
       this.body.applyTorqueImpulse({ x: airTorque.x, y: airTorque.y, z: airTorque.z }, true);
     }
 
-    // Auto-upright nudge only if flipped upside down and stopped + pressing throttle
     if (localUp.y < -0.55 && Math.abs(forwardSpeed) < 2 && Math.abs(input.steer) > 0.5) {
       const flipImpulse = localForward.clone().multiplyScalar(input.steer * this.spec.mass * 3.5 * dt);
       this.body.applyTorqueImpulse({ x: flipImpulse.x, y: flipImpulse.y, z: flipImpulse.z }, true);

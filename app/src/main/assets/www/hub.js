@@ -1,4 +1,5 @@
 import * as THREE from './lib/three.module.js';
+import { cloneGLB, applyIBL, applyVehicleCustomization } from './assets/materials/assetLibrary.js';
 import {
   loadGlobalSettings,
   saveGlobalSettings,
@@ -143,43 +144,32 @@ function initHub3D() {
       bgShards.push(mesh);
     }
 
-    // 2. Cars Card 3D Preview (stylized 3D car + ramp)
+    // 2. Cars Card 3D Preview (real GLB vehicle + showroom grid)
     carsRenderer = new THREE.WebGLRenderer({ canvas: carsCanvas, alpha: false, antialias: profile.antialias });
     carsRenderer.setPixelRatio(Math.min(profile.pixelRatio, 1.25));
     carsRenderer.setClearColor(0x130d10);
+    carsRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    carsRenderer.toneMappingExposure = 1.08;
     carsScene = new THREE.Scene();
     carsScene.fog = new THREE.Fog(0x130d10, 6, 18);
-    carsCam = new THREE.PerspectiveCamera(42, 2, 0.1, 40);
-    carsCam.position.set(4.2, 2.3, 4.8);
-    carsCam.lookAt(0, 0.5, 0);
+    applyIBL(carsRenderer, carsScene, 0.7);
+    carsCam = new THREE.PerspectiveCamera(40, 2, 0.1, 40);
+    carsCam.position.set(4.0, 2.0, 4.4);
+    carsCam.lookAt(0, 0.55, 0);
 
-    carsScene.add(new THREE.AmbientLight(0xffd7c4, 0.8));
-    const cDir = new THREE.DirectionalLight(0xff7a3d, 2.2);
+    carsScene.add(new THREE.AmbientLight(0xffd7c4, 0.75));
+    const cDir = new THREE.DirectionalLight(0xff7a3d, 2.1);
     cDir.position.set(4, 6, 3);
     carsScene.add(cDir);
 
     carsGroup = new THREE.Group();
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(2.3, 0.55, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0xff5a1f, metalness: 0.5, roughness: 0.3 })
-    );
-    chassis.position.y = 0.45;
-    const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.42, 0.98),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.15 })
-    );
-    cabin.position.set(-0.15, 0.9, 0);
-    carsGroup.add(chassis, cabin);
-    const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.2, 14);
-    wheelGeo.rotateX(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
-    [[-0.7, 0.28, 0.62], [0.7, 0.28, 0.62], [-0.7, 0.28, -0.62], [0.7, 0.28, -0.62]].forEach(([x, y, z]) => {
-      const w = new THREE.Mesh(wheelGeo, wheelMat);
-      w.position.set(x, y, z);
-      carsGroup.add(w);
-    });
     const gridCars = new THREE.GridHelper(16, 16, 0xff5a1f, 0x331810);
     carsScene.add(gridCars, carsGroup);
+
+    cloneGLB('./assets/models/vehicles/compact.glb', false, false).then((model) => {
+      applyVehicleCustomization(model, '#ff5a1f', '#e2e8f0');
+      carsGroup.add(model);
+    }).catch(() => {});
 
     // 3. COLD TRACE 3D Preview (eerie corridor + rotating AI core)
     coldRenderer = new THREE.WebGLRenderer({ canvas: coldCanvas, alpha: false, antialias: profile.antialias });

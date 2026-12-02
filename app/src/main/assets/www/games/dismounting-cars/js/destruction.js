@@ -8,7 +8,7 @@ export class DestructionSystem {
     this.particles = [];
     this.detachedBodies = [];
 
-    this._sparkGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+    this._sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
     this._glassGeo = new THREE.TetrahedronGeometry(0.14);
     this._smokeGeo = new THREE.SphereGeometry(0.28, 7, 7);
     this._sparkMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
@@ -29,6 +29,11 @@ export class DestructionSystem {
     this.maxParticles = n;
   }
 
+  dentChassis(vehicle, worldPoint, impactDir, intensity) {
+    if (!vehicle) return false;
+    return vehicle.applyDent(worldPoint, impactDir, intensity);
+  }
+
   detachPart(vehicle, key, impulseScale = 1) {
     const part = vehicle?.detachables?.[key];
     if (!part || part.detached) return false;
@@ -39,7 +44,7 @@ export class DestructionSystem {
     part.mesh.getWorldPosition(worldPos);
     part.mesh.getWorldQuaternion(worldQuat);
 
-    vehicle.root.remove(part.mesh);
+    part.mesh.parent?.remove(part.mesh);
     this.scene.add(part.mesh);
     part.mesh.position.copy(worldPos);
     part.mesh.quaternion.copy(worldQuat);
@@ -178,7 +183,6 @@ export class DestructionSystem {
   }
 
   update(dt, vehicle) {
-    // Engine smoke when damaged
     if (vehicle && vehicle.engineDamage > 0.45 && Math.random() < dt * 10) {
       const hoodPos = new THREE.Vector3(0, 0.7, vehicle.spec.size[2] * 0.3)
         .applyQuaternion(vehicle.root.quaternion)

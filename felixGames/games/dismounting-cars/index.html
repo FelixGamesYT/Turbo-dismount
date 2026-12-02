@@ -12,8 +12,8 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Main Menu -->
-  <section id="cars-menu" class="screen-overlay">
+  <!-- Main Menu (Floating over Live 3D Showroom Backdrop) -->
+  <section id="cars-menu" class="screen-overlay menu-transparent">
     <div class="menu-topbar">
       <button id="btn-back-hub" class="btn-glass" type="button">&larr; felixGames</button>
       <div class="title-stack">
@@ -23,7 +23,7 @@
       <button id="btn-fs-game" class="btn-glass" type="button">Tela Cheia</button>
     </div>
 
-    <div class="menu-center">
+    <div class="menu-bottom-dock">
       <div class="summary-cards">
         <div class="summary-chip">
           <small>Veículo</small>
@@ -39,55 +39,108 @@
         </div>
       </div>
 
-      <div class="mode-selector">
-        <label>MODO DE JOGO</label>
-        <div id="mode-pills" class="pills-row"></div>
-      </div>
+      <div id="mode-pills" class="pills-row"></div>
 
-      <div class="menu-actions">
-        <button id="btn-start-play" class="btn-primary-orange" type="button">INICIAR CORRIDA / COLISÃO</button>
-        <div class="menu-secondary-row">
-          <button id="btn-open-garage" class="btn-glass" type="button">Garagem & Tuning</button>
-          <button id="btn-open-maps" class="btn-glass" type="button">Selecionar Mapa</button>
-          <button id="btn-open-settings" class="btn-glass" type="button">Controles</button>
-        </div>
+      <div class="menu-actions-row">
+        <button id="btn-start-play" class="btn-primary-orange" type="button">INICIAR PARTIDA</button>
+        <button id="btn-open-garage" class="btn-glass" type="button">Garagem 3D</button>
+        <button id="btn-open-maps" class="btn-glass" type="button">Mapas 3D</button>
+        <button id="btn-open-settings" class="btn-glass" type="button">Controles</button>
       </div>
     </div>
   </section>
 
-  <!-- Garage -->
-  <section id="cars-garage" class="screen-overlay hidden">
-    <div class="panel-header">
-      <h2>GARAGEM & PERSONALIZAÇÃO (8 VEÍCULOS)</h2>
-      <button id="btn-close-garage" class="btn-glass" type="button">Concluir</button>
+  <!-- Fullscreen 3D Garage Showroom with Collapsible Drawer -->
+  <section id="cars-garage" class="screen-overlay preview-overlay hidden">
+    <div class="preview-top-bar">
+      <button id="btn-close-garage" class="btn-glass" type="button">&larr; Confirmar Veículo</button>
+      <div class="cam-pills" id="garage-cam-bar">
+        <button type="button" data-cam="front">Frontal</button>
+        <button type="button" data-cam="rear">Traseira</button>
+        <button type="button" data-cam="side">Lateral</button>
+        <button type="button" data-cam="top">Superior</button>
+        <button type="button" id="btn-garage-auto" class="active" data-cam="auto">360°</button>
+      </div>
+      <div class="zoom-pair">
+        <button id="btn-garage-zoom-in" class="btn-glass" type="button">+</button>
+        <button id="btn-garage-zoom-out" class="btn-glass" type="button">&minus;</button>
+        <button id="btn-toggle-drawer" class="btn-glass accent-btn" type="button">Painel</button>
+      </div>
     </div>
-    <div class="panel-scroll">
-      <div class="custom-bar">
-        <div>
-          <label>Pintura</label>
+
+    <aside id="garage-drawer" class="garage-drawer">
+      <div class="drawer-scroll">
+        <div class="spec-header">
+          <h2 id="g-spec-name">Compacto Urbano</h2>
+          <p id="g-spec-desc"></p>
+        </div>
+
+        <div class="spec-grid">
+          <div><small>Vel. Máxima</small><strong id="g-spec-speed">114 km/h</strong></div>
+          <div><small>Massa</small><strong id="g-spec-mass">920 kg</strong></div>
+          <div><small>Aceleração</small><strong id="g-spec-accel">7.8 / 10</strong></div>
+          <div><small>Suspensão</small><strong id="g-spec-susp">MacPherson</strong></div>
+        </div>
+        <div class="spec-handling">
+          <small>Direção</small>
+          <span id="g-spec-handling">Ágil</span>
+        </div>
+
+        <div class="custom-section">
+          <label>Pintura Metálica</label>
           <div id="paint-swatches" class="swatches-row"></div>
+          <label>Cor das Rodas</label>
+          <div id="rim-swatches" class="swatches-row"></div>
+          <div class="slider-line">
+            <label>Turbo: <span id="lbl-turbo">Nível 1</span></label>
+            <input id="range-turbo" type="range" min="1" max="3" step="1" value="1" />
+          </div>
+          <div class="slider-line">
+            <label>Suspensão</label>
+            <input id="range-susp" type="range" min="70" max="150" step="10" value="100" />
+          </div>
         </div>
-        <div>
-          <label>Turbo: <span id="lbl-turbo">Nível 1</span></label>
-          <input id="range-turbo" type="range" min="1" max="3" step="1" value="1" />
-        </div>
-        <div>
-          <label>Rigidez Suspensão</label>
-          <input id="range-susp" type="range" min="70" max="150" step="10" value="100" />
-        </div>
+
+        <label class="list-title">Frota (8 Veículos)</label>
+        <div id="garage-vehicle-list" class="drawer-list"></div>
       </div>
-      <div id="garage-grid" class="select-grid"></div>
-    </div>
+    </aside>
   </section>
 
-  <!-- Maps -->
-  <section id="cars-maps" class="screen-overlay hidden">
-    <div class="panel-header">
-      <h2>SELEÇÃO DE CENÁRIO</h2>
-      <button id="btn-close-maps" class="btn-glass" type="button">Concluir</button>
+  <!-- Fullscreen Live 3D Map Selection -->
+  <section id="cars-maps" class="screen-overlay preview-overlay hidden">
+    <div class="preview-top-bar">
+      <button id="btn-close-maps" class="btn-glass" type="button">&larr; Voltar</button>
+      <div class="cam-pills" id="map-cam-bar">
+        <button type="button" data-preset="aerial">Aérea</button>
+        <button type="button" data-preset="front">Frontal</button>
+        <button type="button" data-preset="side">Lateral</button>
+        <button type="button" data-preset="cinematic">Cinemática</button>
+        <button type="button" data-preset="default">Restaurar</button>
+      </div>
+      <div class="zoom-pair">
+        <button id="btn-map-zoom-in" class="btn-glass" type="button">+</button>
+        <button id="btn-map-zoom-out" class="btn-glass" type="button">&minus;</button>
+      </div>
     </div>
-    <div class="panel-scroll">
-      <div id="maps-grid" class="select-grid"></div>
+
+    <div class="map-hud-bottom">
+      <div class="map-info-panel">
+        <div class="map-title-line">
+          <h2 id="map-prev-name">CITY MAYHEM</h2>
+          <span id="map-prev-record" class="badge-orange">Recorde: 0 pts</span>
+        </div>
+        <p id="map-prev-desc"></p>
+        <div class="map-meta-line">
+          <span><strong>Terreno:</strong> <em id="map-prev-terrain">Asfalto</em></span>
+          <span><strong>Obstáculos:</strong> <em id="map-prev-obstacles">Rampas</em></span>
+        </div>
+      </div>
+
+      <div class="map-selector-bar">
+        <div id="map-tabs" class="pills-row"></div>
+        <button id="btn-map-play-now" class="btn-primary-orange compact-play" type="button">JOGAR NESTE MAPA</button>
+      </div>
     </div>
   </section>
 
@@ -130,7 +183,6 @@
 
     <div id="hud-feed" class="hud-feed"></div>
 
-    <!-- Bottom Touch Controls + Speedometer -->
     <div class="hud-bottom">
       <div class="touch-left">
         <div id="virtual-wheel" class="virtual-wheel" role="slider" aria-label="Volante">

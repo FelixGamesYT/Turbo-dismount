@@ -1,4 +1,5 @@
 import * as THREE from '../../../lib/three.module.js';
+import { applyIBL } from '../../../assets/materials/assetLibrary.js';
 import { getGraphicsProfile, loadGlobalSettings, saveGlobalSettings } from '../../../shared/settings.js';
 import { bindViewportResize, showToast, toggleAppFullscreen } from '../../../shared/ui.js';
 import { unlockAudioOnGesture, playUiTone } from '../../../shared/audio.js';
@@ -49,10 +50,13 @@ function initThree() {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: profile.antialias, powerPreference: 'high-performance' });
   renderer.setPixelRatio(profile.pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x03070f);
   scene.fog = new THREE.FogExp2(0x03070f, 0.085);
+  applyIBL(renderer, scene, profile.preset === 'low' ? 0.2 : 0.38);
 
   camera = new THREE.PerspectiveCamera(68, window.innerWidth / Math.max(1, window.innerHeight), 0.1, profile.drawDistance);
 }
@@ -98,14 +102,18 @@ function persistProgress() {
   writeColdSave(activeSave);
 }
 
-function startSession(useSaved = false) {
-  cleanupWorld();
-  const profile = getGraphicsProfile();
-  renderer.setPixelRatio(profile.pixelRatio);
+let startingSession = false;
+async function startSession(useSaved = false) {
+  if (startingSession) return;
+  startingSession = true;
+  try {
+    cleanupWorld();
+    const profile = getGraphicsProfile();
+    renderer.setPixelRatio(profile.pixelRatio);
 
-  activeSave = useSaved && loadColdSave() ? loadColdSave() : createFreshSave();
-  facility = new FacilityBuilder(scene);
-  facility.build(activeSave.flags, profile.maxParticles);
+    activeSave = useSaved && loadColdSave() ? loadColdSave() : createFreshSave();
+    facility = new FacilityBuilder(scene);
+    await facility.build(activeSave.flags, profile.maxParticles);
 
   player = new PlayerController(camera, scene);
   player.position.set(activeSave.playerPos.x, 1.65, activeSave.playerPos.z);
@@ -179,8 +187,11 @@ function startSession(useSaved = false) {
   gameState = 'playing';
   movement.setEnabled(true);
 
-  if (!useSaved) {
-    setTimeout(() => ai?.trigger('wake_up'), 600);
+    if (!useSaved) {
+      setTimeout(() => ai?.trigger('wake_up'), 600);
+    }
+  } finally {
+    startingSession = false;
   }
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from '../../../lib/three.module.js';
+import { applyIBL, preloadAllAssets } from '../../../assets/materials/assetLibrary.js';
 import { getGraphicsProfile, loadGlobalSettings } from '../../../shared/settings.js';
 import { NativeBridge, bindViewportResize, showToast, toggleAppFullscreen } from '../../../shared/ui.js';
 import { unlockAudioOnGesture, playUiTone } from '../../../shared/audio.js';
@@ -7,7 +8,7 @@ import { ensureRapier, PhysicsWorld } from './physics.js';
 import { VEHICLE_CATALOG, getVehicleSpec, VehicleRig } from './vehicles.js';
 import { CrashDummy } from './characters.js';
 import { DestructionSystem } from './destruction.js';
-import { MAP_CATALOG, MapBuilder } from './maps.js';
+import { MAP_CATALOG, MapBuilder, getMapSpec } from './maps.js';
 import { CameraController } from './cameras.js';
 import { ScoreManager } from './scoring.js';
 import { ReplayRecorder } from './replay.js';
@@ -15,6 +16,8 @@ import { CarsControls } from './controls.js';
 import { CarsAudio } from './audio.js';
 import { GAME_MODES, GameplaySession } from './gameplay.js';
 import { loadCarsSave, saveCarsData, recordModeScore, DEFAULT_KEYBINDS } from './save.js';
+import { GarageShowroom } from './garage3d.js';
+import { MapPreview3D } from './mapPreview3d.js';
 
 unlockAudioOnGesture();
 
@@ -22,6 +25,7 @@ const canvas = document.getElementById('game-canvas');
 const els = {
   menuScreen: document.getElementById('cars-menu'),
   garageScreen: document.getElementById('cars-garage'),
+  garageDrawer: document.getElementById('garage-drawer'),
   mapsScreen: document.getElementById('cars-maps'),
   settingsScreen: document.getElementById('cars-settings'),
   hud: document.getElementById('cars-hud'),
@@ -42,14 +46,18 @@ const els = {
 let saveData = loadCarsSave();
 let renderer, scene, threeCam;
 let physics, mapBuilder, vehicle, dummy, destruction, cameraCtrl, scorer, replay, controls, session;
+let garageShowroom, mapPreview;
 const audio = new CarsAudio();
 
-let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'replay' | 'results'
+let gameState = 'menu'; // 'menu' | 'garage' | 'maps' | 'settings' | 'playing' | 'paused' | 'replay' | 'results'
 let slowMo = false;
-let animId = null;
 let lastTime = performance.now();
 let fpsAcc = 0;
 let fpsFrames = 0;
+
+// Interactive preview pointer tracking (Garage + Map Selection)
+const previewPointers = new Map();
+let lastPinchDist = null;
 
 function initRenderer() {
   const profile = getGraphicsProfile();
@@ -58,10 +66,16 @@ function initRenderer() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = profile.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
 
   scene = new THREE.Scene();
-  threeCam = new THREE.PerspectiveCamera(62, window.innerWidth / Math.max(1, window.innerHeight), 0.2, profile.drawDistance);
+  applyIBL(renderer, scene, profile.preset === 'low' ? 0.35 : 0.72);
+  threeCam = new THREE.PerspectiveCamera(58, window.innerWidth / Math.max(1, window.innerHeight), 0.2, profile.drawDistance);
   cameraCtrl = new CameraController(threeCam);
+
+  garageShowroom = new GarageShowroom(scene, threeCam);
+  mapPreview = new MapPreview3D(scene, threeCam);
 }
 
 function showOnlyScreen(screenEl) {
@@ -73,7 +87,7 @@ function showOnlyScreen(screenEl) {
 function updateMenuSummary() {
   saveData = loadCarsSave();
   const v = getVehicleSpec(saveData.selectedVehicle);
-  const m = MAP_CATALOG.find((x) => x.id === saveData.selectedMap) || MAP_CATALOG[0];
+  const m = getMapSpec(saveData.selectedMap);
   const md = GAME_MODES.find((x) => x.id === saveData.selectedMode) || GAME_MODES[0];
 
   document.getElementById('menu-vehicle-name').textContent = v.name;
@@ -97,36 +111,64 @@ function updateMenuSummary() {
   });
 }
 
-function renderGarage() {
+// --- 3D GARAGE SHOWROOM ---
+async function openGarage() {
+  gameState = 'garage';
+  mapPreview.clear();
+  garageShowroom.enter();
+  showOnlyScreen(els.garageScreen);
+  await refreshGarageUI(true);
+}
+
+async function refreshGarageUI(reloadModel = true) {
   saveData = loadCarsSave();
-  const grid = document.getElementById('garage-grid');
-  grid.innerHTML = '';
-  VEHICLE_CATALOG.forEach((v) => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'select-card' + (v.id === saveData.selectedVehicle ? ' active' : '');
-    card.innerHTML = `
-      <div class="swatch" style="background:${v.defaultColor}"></div>
+  const v = getVehicleSpec(saveData.selectedVehicle);
+  const profile = getGraphicsProfile();
+
+  if (reloadModel) {
+    await garageShowroom.setVehicle(v, saveData.customization, profile.shadows);
+  }
+
+  // Specs display
+  document.getElementById('g-spec-name').textContent = v.name;
+  document.getElementById('g-spec-desc').textContent = v.desc;
+  document.getElementById('g-spec-speed').textContent = `${Math.round(v.maxSpeed * 3 * (1 + ((saveData.customization.turboLevel || 1) - 1) * 0.16))} km/h`;
+  document.getElementById('g-spec-mass').textContent = `${v.mass} kg`;
+  document.getElementById('g-spec-accel').textContent = v.accelRating;
+  document.getElementById('g-spec-susp').textContent = v.suspType;
+  document.getElementById('g-spec-handling').textContent = v.handling;
+
+  // Vehicle list inside collapsible drawer
+  const list = document.getElementById('garage-vehicle-list');
+  list.innerHTML = '';
+  VEHICLE_CATALOG.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'drawer-item' + (item.id === saveData.selectedVehicle ? ' active' : '');
+    btn.innerHTML = `
+      <span class="dot" style="background:${item.defaultColor}"></span>
       <div>
-        <strong>${v.name}</strong>
-        <small>${v.desc}</small>
-        <div class="mini-stats">Vel: ${v.maxSpeed * 3} km/h • Massa: ${v.mass} kg</div>
+        <strong>${item.name}</strong>
+        <small>${item.maxSpeed * 3} km/h • ${item.mass} kg</small>
       </div>
     `;
-    card.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       playUiTone('click');
-      saveData = saveCarsData({ selectedVehicle: v.id, customization: { color: v.defaultColor } });
-      renderGarage();
+      saveData = saveCarsData({
+        selectedVehicle: item.id,
+        customization: { color: item.defaultColor },
+      });
+      await refreshGarageUI(true);
       updateMenuSummary();
     });
-    grid.appendChild(card);
+    list.appendChild(btn);
   });
 
-  // Paint swatches
-  const colors = ['#ff5a1f', '#38bdf8', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#f8fafc', '#1e293b'];
-  const swatchRow = document.getElementById('paint-swatches');
-  swatchRow.innerHTML = '';
-  colors.forEach((hex) => {
+  // Paint & Rim swatches
+  const paintColors = ['#ff5a1f', '#38bdf8', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#f8fafc', '#1e293b'];
+  const paintRow = document.getElementById('paint-swatches');
+  paintRow.innerHTML = '';
+  paintColors.forEach((hex) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'color-dot' + (saveData.customization.color === hex ? ' active' : '');
@@ -134,9 +176,25 @@ function renderGarage() {
     b.addEventListener('click', () => {
       playUiTone('click');
       saveData = saveCarsData({ customization: { color: hex } });
-      renderGarage();
+      refreshGarageUI(true);
     });
-    swatchRow.appendChild(b);
+    paintRow.appendChild(b);
+  });
+
+  const rimColors = ['#e2e8f0', '#18181b', '#facc15', '#ff5a1f', '#38bdf8'];
+  const rimRow = document.getElementById('rim-swatches');
+  rimRow.innerHTML = '';
+  rimColors.forEach((hex) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'color-dot' + ((saveData.customization.rimColor || '#e2e8f0') === hex ? ' active' : '');
+    b.style.background = hex;
+    b.addEventListener('click', () => {
+      playUiTone('click');
+      saveData = saveCarsData({ customization: { rimColor: hex } });
+      refreshGarageUI(true);
+    });
+    rimRow.appendChild(b);
   });
 
   document.getElementById('range-turbo').value = saveData.customization.turboLevel || 1;
@@ -144,31 +202,63 @@ function renderGarage() {
   document.getElementById('range-susp').value = Math.round((saveData.customization.suspensionStiffness || 1) * 100);
 }
 
-function renderMaps() {
+// --- 3D MAP SELECTION PREVIEW ---
+async function openMapSelection() {
+  gameState = 'maps';
+  garageShowroom.leave();
+  showOnlyScreen(els.mapsScreen);
+  await refreshMapsUI(true);
+}
+
+async function refreshMapsUI(reloadScene = true) {
   saveData = loadCarsSave();
-  const grid = document.getElementById('maps-grid');
-  grid.innerHTML = '';
-  MAP_CATALOG.forEach((m) => {
-    const rec = saveData.records[`${m.id}_${saveData.selectedMode}`] || 0;
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'select-card' + (m.id === saveData.selectedMap ? ' active' : '');
-    card.innerHTML = `
-      <div class="swatch" style="background:#${m.accentColor.toString(16).padStart(6, '0')}"></div>
-      <div>
-        <strong>${m.name}</strong>
-        <small>${m.desc}</small>
-        <div class="mini-stats">Recorde neste modo: ${rec.toLocaleString()} pts</div>
-      </div>
-    `;
-    card.addEventListener('click', () => {
+  const m = getMapSpec(saveData.selectedMap);
+  const rec = saveData.records[`${m.id}_${saveData.selectedMode}`] || 0;
+
+  document.getElementById('map-prev-name').textContent = m.name;
+  document.getElementById('map-prev-desc').textContent = m.desc;
+  document.getElementById('map-prev-terrain').textContent = m.terrainType;
+  document.getElementById('map-prev-obstacles').textContent = m.obstacles;
+  document.getElementById('map-prev-record').textContent = `Recorde (${saveData.selectedMode.toUpperCase()}): ${rec.toLocaleString()} pts`;
+
+  const tabs = document.getElementById('map-tabs');
+  tabs.innerHTML = '';
+  MAP_CATALOG.forEach((item) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill-btn' + (item.id === saveData.selectedMap ? ' active' : '');
+    b.textContent = item.name;
+    b.addEventListener('click', async () => {
       playUiTone('click');
-      saveData = saveCarsData({ selectedMap: m.id });
-      renderMaps();
+      saveData = saveCarsData({ selectedMap: item.id });
+      await refreshMapsUI(true);
       updateMenuSummary();
     });
-    grid.appendChild(card);
+    tabs.appendChild(b);
   });
+
+  if (reloadScene) {
+    await mapPreview.loadMap(saveData.selectedMap);
+  }
+}
+
+async function returnToMainMenu() {
+  gameState = 'menu';
+  garageShowroom.leave();
+  mapPreview.clear();
+  showOnlyScreen(els.menuScreen);
+  updateMenuSummary();
+  // Live 3D backdrop: load current vehicle in current map on menu!
+  await openMenuBackdrop();
+}
+
+async function openMenuBackdrop() {
+  if (gameState !== 'menu') return;
+  saveData = loadCarsSave();
+  await garageShowroom.enter();
+  const v = getVehicleSpec(saveData.selectedVehicle);
+  await garageShowroom.setVehicle(v, saveData.customization, getGraphicsProfile().shadows);
+  garageShowroom.autoRotate = true;
 }
 
 function renderKeybindsSettings() {
@@ -220,9 +310,15 @@ function cleanupSession() {
   vehicle = dummy = destruction = mapBuilder = physics = null;
 }
 
+let startingMatch = false;
 async function startMatch() {
-  await ensureRapier();
-  cleanupSession();
+  if (startingMatch) return;
+  startingMatch = true;
+  try {
+    await ensureRapier();
+    garageShowroom.leave();
+    mapPreview.clear();
+    cleanupSession();
 
   saveData = loadCarsSave();
   const profile = getGraphicsProfile();
@@ -231,11 +327,15 @@ async function startMatch() {
 
   physics = new PhysicsWorld();
   mapBuilder = new MapBuilder(scene, physics);
-  mapBuilder.build(saveData.selectedMap, profile.shadows);
+  await mapBuilder.build(saveData.selectedMap, profile.shadows, profile.drawDistance);
 
   const spec = getVehicleSpec(saveData.selectedVehicle);
   vehicle = new VehicleRig(scene, physics, spec, saveData.customization, { x: 0, y: 1.8, z: -4 }, 0);
+  await vehicle.loadVisualModel(profile.shadows);
+
   dummy = new CrashDummy(scene, physics);
+  await dummy.loadModel(profile.shadows);
+
   destruction = new DestructionSystem(scene, physics, profile.maxParticles);
   scorer = new ScoreManager();
   replay = new ReplayRecorder(480);
@@ -264,16 +364,18 @@ async function startMatch() {
     onFinish: (result) => showResults(result),
   });
 
-  // Wire Rapier collision events for high-energy crashes
   physics.onCollision = (_h1, _h2, m1, m2) => {
     if (!m1 || !m2) return;
     const involvesVehicle = m1.tag === 'vehicle' || m2.tag === 'vehicle';
     const other = m1.tag === 'vehicle' ? m2 : m1;
     if (involvesVehicle && other.tag !== 'ground') {
-      const spd = Math.abs(vehicle.speedKmh) / 3.6;
-      if (spd > 6.5) {
-        const hitPos = vehicle.root.position.clone().add(new THREE.Vector3(0, 0.7, 0));
-        session?.handleImpact(Math.min(1.1, spd / 22), hitPos);
+      const lv = vehicle.body.linvel();
+      const vel = new THREE.Vector3(lv.x, lv.y, lv.z);
+      const spd = vel.length();
+      if (spd > 6.0) {
+        const dir = vel.clone().normalize().negate();
+        const hitPos = vehicle.root.position.clone().addScaledVector(dir, -1.1).add(new THREE.Vector3(0, 0.35, 0));
+        session?.handleImpact(Math.min(1.1, spd / 21), hitPos, dir);
       }
     }
     if ((m1.tag === 'ragdoll' || m2.tag === 'ragdoll') && dummy.getSpeed() > 5.5) {
@@ -288,12 +390,15 @@ async function startMatch() {
   els.btnSandboxSpawn.classList.toggle('hidden', saveData.selectedMode !== 'sandbox');
   els.hudCamera.textContent = cameraCtrl.currentMode.label;
 
-  showOnlyScreen(null);
-  els.pauseModal.classList.add('hidden');
-  els.resultsModal.classList.add('hidden');
-  els.replayBar.classList.add('hidden');
-  els.hud.classList.remove('hidden');
-  gameState = 'playing';
+    showOnlyScreen(null);
+    els.pauseModal.classList.add('hidden');
+    els.resultsModal.classList.add('hidden');
+    els.replayBar.classList.add('hidden');
+    els.hud.classList.remove('hidden');
+    gameState = 'playing';
+  } finally {
+    startingMatch = false;
+  }
 }
 
 function showResults(result) {
@@ -324,16 +429,14 @@ function enterReplayMode() {
   cameraCtrl.setMode('cinematic');
 }
 
-function exitToMenu() {
-  gameState = 'menu';
+async function exitToMenu() {
   audio.updateEngine(0, 0, false, 1, false);
   cleanupSession();
   els.hud.classList.add('hidden');
   els.pauseModal.classList.add('hidden');
   els.resultsModal.classList.add('hidden');
   els.replayBar.classList.add('hidden');
-  showOnlyScreen(els.menuScreen);
-  updateMenuSummary();
+  await returnToMainMenu();
 }
 
 function togglePause() {
@@ -352,8 +455,51 @@ function toggleSlowMo() {
   els.slowmoBadge.classList.toggle('hidden', !slowMo);
 }
 
-// --- Initialize Controls & UI Events ---
+// --- Orbit / Pinch Gestures for 3D Garage & 3D Map Selection ---
+function bindPreviewGestures(surfaceEl) {
+  surfaceEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, input, .garage-drawer, .map-hud-bottom, .preview-top-bar')) return;
+    previewPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!previewPointers.has(e.pointerId)) return;
+    const prev = previewPointers.get(e.pointerId);
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    previewPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (previewPointers.size === 1) {
+      if (gameState === 'garage') garageShowroom.orbit(dx, dy);
+      else if (gameState === 'maps') mapPreview.orbit(dx, dy);
+    } else if (previewPointers.size === 2) {
+      const pts = Array.from(previewPointers.values());
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinchDist !== null) {
+        const delta = (lastPinchDist - d) * 0.05;
+        if (gameState === 'garage') garageShowroom.zoom(delta * 0.35);
+        else if (gameState === 'maps') mapPreview.zoom(delta * 2.2);
+      }
+      lastPinchDist = d;
+    }
+  });
+  const endPtr = (e) => {
+    previewPointers.delete(e.pointerId);
+    if (previewPointers.size < 2) lastPinchDist = null;
+  };
+  window.addEventListener('pointerup', endPtr);
+  window.addEventListener('pointercancel', endPtr);
+
+  surfaceEl.addEventListener('wheel', (e) => {
+    if (gameState === 'garage') garageShowroom.zoom(e.deltaY * 0.005);
+    else if (gameState === 'maps') mapPreview.zoom(e.deltaY * 0.03);
+  }, { passive: true });
+}
+
+// --- Initialize ---
 initRenderer();
+preloadAllAssets('../../assets');
+bindPreviewGestures(els.garageScreen);
+bindPreviewGestures(els.mapsScreen);
 
 controls = new CarsControls(canvas, saveData.keybinds, {
   onEject: () => gameState === 'playing' && session?.triggerDismount(1.0),
@@ -364,26 +510,26 @@ controls = new CarsControls(canvas, saveData.keybinds, {
   onSlowMo: () => gameState === 'playing' && toggleSlowMo(),
   onReset: () => gameState === 'playing' && startMatch(),
   onPause: () => togglePause(),
-  onOrbitDrag: (dx, dy) => cameraCtrl.addOrbitDelta(dx, dy),
+  onOrbitDrag: (dx, dy) => gameState === 'playing' && cameraCtrl.addOrbitDelta(dx, dy),
 });
 
-// Menu navigation buttons
+// Menu buttons
 document.getElementById('btn-start-play').addEventListener('click', () => {
   playUiTone('launch');
   startMatch();
 });
 document.getElementById('btn-open-garage').addEventListener('click', () => {
   playUiTone('click');
-  renderGarage();
-  showOnlyScreen(els.garageScreen);
+  openGarage();
 });
 document.getElementById('btn-open-maps').addEventListener('click', () => {
   playUiTone('click');
-  renderMaps();
-  showOnlyScreen(els.mapsScreen);
+  openMapSelection();
 });
 document.getElementById('btn-open-settings').addEventListener('click', () => {
   playUiTone('click');
+  gameState = 'settings';
+  garageShowroom.leave();
   renderKeybindsSettings();
   showOnlyScreen(els.settingsScreen);
 });
@@ -396,30 +542,66 @@ document.getElementById('btn-back-hub').addEventListener('click', () => {
   }
 });
 
+// Garage controls
 document.getElementById('btn-close-garage').addEventListener('click', () => {
   playUiTone('back');
-  showOnlyScreen(els.menuScreen);
+  returnToMainMenu();
 });
-document.getElementById('btn-close-maps').addEventListener('click', () => {
-  playUiTone('back');
-  showOnlyScreen(els.menuScreen);
+document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+  playUiTone('click');
+  els.garageDrawer.classList.toggle('collapsed');
 });
-document.getElementById('btn-close-settings').addEventListener('click', () => {
-  playUiTone('back');
-  showOnlyScreen(els.menuScreen);
+document.querySelectorAll('#garage-cam-bar button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    playUiTone('click');
+    const p = btn.dataset.cam;
+    if (p === 'auto') {
+      const active = garageShowroom.toggleAutoRotate();
+      btn.classList.toggle('active', active);
+    } else {
+      garageShowroom.setPreset(p);
+      document.getElementById('btn-garage-auto')?.classList.remove('active');
+    }
+  });
 });
+document.getElementById('btn-garage-zoom-in').addEventListener('click', () => garageShowroom.zoom(-0.8));
+document.getElementById('btn-garage-zoom-out').addEventListener('click', () => garageShowroom.zoom(0.8));
 
 document.getElementById('range-turbo').addEventListener('input', (e) => {
   const lvl = Number(e.target.value);
   saveData = saveCarsData({ customization: { turboLevel: lvl } });
   document.getElementById('lbl-turbo').textContent = `Nível ${lvl}`;
+  refreshGarageUI(false);
 });
 document.getElementById('range-susp').addEventListener('input', (e) => {
   const st = Number(e.target.value) / 100;
   saveData = saveCarsData({ customization: { suspensionStiffness: st } });
 });
 
-// HUD Action Buttons
+// Map Preview controls
+document.getElementById('btn-close-maps').addEventListener('click', () => {
+  playUiTone('back');
+  returnToMainMenu();
+});
+document.getElementById('btn-map-play-now').addEventListener('click', () => {
+  playUiTone('launch');
+  startMatch();
+});
+document.querySelectorAll('#map-cam-bar button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    playUiTone('click');
+    mapPreview.applyPreset(btn.dataset.preset, false);
+  });
+});
+document.getElementById('btn-map-zoom-in').addEventListener('click', () => mapPreview.zoom(-8));
+document.getElementById('btn-map-zoom-out').addEventListener('click', () => mapPreview.zoom(8));
+
+document.getElementById('btn-close-settings').addEventListener('click', () => {
+  playUiTone('back');
+  returnToMainMenu();
+});
+
+// HUD Actions
 document.getElementById('btn-eject').addEventListener('click', () => session?.triggerDismount(1.0));
 document.getElementById('btn-camera').addEventListener('click', () => {
   const m = cameraCtrl.cycleMode();
@@ -428,20 +610,19 @@ document.getElementById('btn-camera').addEventListener('click', () => {
 document.getElementById('btn-slowmo').addEventListener('click', toggleSlowMo);
 document.getElementById('btn-reset').addEventListener('click', () => startMatch());
 document.getElementById('btn-pause').addEventListener('click', togglePause);
-document.getElementById('btn-spawn-prop').addEventListener('click', () => {
+document.getElementById('btn-spawn-prop').addEventListener('click', async () => {
   if (!mapBuilder || !vehicle) return;
   const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.root.quaternion);
   const p = vehicle.root.position.clone().addScaledVector(fwd, 9);
-  mapBuilder._addBarrelStack(p.x, p.z, 3, 0xf97316);
+  await mapBuilder._addBarrelStack(p.x, p.z, 3, getGraphicsProfile().shadows);
   showToast('Pilha de barris criada!');
 });
 
-// Pause & Results Actions
+// Pause & Results
 document.getElementById('btn-resume').addEventListener('click', togglePause);
 document.getElementById('btn-pause-replay').addEventListener('click', enterReplayMode);
 document.getElementById('btn-pause-restart').addEventListener('click', () => startMatch());
 document.getElementById('btn-pause-menu').addEventListener('click', exitToMenu);
-
 document.getElementById('btn-res-replay').addEventListener('click', enterReplayMode);
 document.getElementById('btn-res-retry').addEventListener('click', () => startMatch());
 document.getElementById('btn-res-menu').addEventListener('click', exitToMenu);
@@ -466,7 +647,6 @@ document.getElementById('btn-fs-game')?.addEventListener('click', () => {
   }
 });
 
-// Resize handling
 bindViewportResize((w, h) => {
   if (renderer && threeCam) {
     renderer.setSize(w, h, false);
@@ -475,7 +655,6 @@ bindViewportResize((w, h) => {
   }
 });
 
-// Back button integration from Android / Hub
 window.onFelixBackPressed = () => {
   if (gameState === 'playing' || gameState === 'paused') {
     togglePause();
@@ -485,20 +664,18 @@ window.onFelixBackPressed = () => {
     exitToMenu();
     return;
   }
-  if (!els.garageScreen.classList.contains('hidden') || !els.mapsScreen.classList.contains('hidden') || !els.settingsScreen.classList.contains('hidden')) {
-    showOnlyScreen(els.menuScreen);
+  if (gameState === 'garage' || gameState === 'maps' || gameState === 'settings') {
+    returnToMainMenu();
     return;
   }
   window.parent?.postMessage({ type: 'felix:exit-game' }, '*');
 };
 
-// Main Loop
 function animate(now) {
-  animId = requestAnimationFrame(animate);
+  requestAnimationFrame(animate);
   const rawDt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  // FPS display
   const gs = loadGlobalSettings();
   if (gs.showFps) {
     fpsAcc += rawDt;
@@ -513,13 +690,19 @@ function animate(now) {
     els.hudFps.classList.add('hidden');
   }
 
-  if (gameState === 'playing' && physics && vehicle && dummy && session) {
+  if (gameState === 'garage' || gameState === 'menu') {
+    garageShowroom.update(rawDt);
+    renderer.render(scene, threeCam);
+  } else if (gameState === 'maps') {
+    mapPreview.update(rawDt);
+    renderer.render(scene, threeCam);
+  } else if (gameState === 'playing' && physics && vehicle && dummy && session) {
     const timeScale = slowMo ? 0.25 : 1.0;
     const dt = rawDt * timeScale;
     const input = controls.getInput();
 
-    vehicle.applyControls(dt, input, timeScale);
-    mapBuilder.update(dt, vehicle);
+    vehicle.applyControls(dt, input);
+    mapBuilder.update(dt, vehicle, threeCam);
     physics.step(dt);
     dummy.updateSeated(vehicle);
     destruction.update(dt, vehicle);
@@ -530,7 +713,6 @@ function animate(now) {
     cameraCtrl.update(rawDt, vehicle.root, ragTarget, vehicle.speedKmh / 3.6);
     audio.updateEngine(vehicle.speedKmh, input.throttle, vehicle.isSkidding, timeScale, true);
 
-    // Update HUD
     els.hudScore.textContent = Math.floor(scorer.score).toLocaleString();
     els.hudCombo.textContent = `x${scorer.combo.toFixed(1)}`;
     els.hudSpeed.textContent = `${Math.abs(Math.round(vehicle.speedKmh))} km/h`;
@@ -551,7 +733,6 @@ function animate(now) {
   }
 }
 
-updateMenuSummary();
-showOnlyScreen(els.menuScreen);
+returnToMainMenu();
 requestAnimationFrame(animate);
 window.parent?.postMessage({ type: 'felix:ready' }, '*');

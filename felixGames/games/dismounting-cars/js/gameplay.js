@@ -4,7 +4,7 @@ export const GAME_MODES = [
   {
     id: 'destruction',
     name: 'DESTRUCTION',
-    desc: 'Cause o máximo de destruição e ejeções em 45 segundos!',
+    desc: 'Cause o máximo de destruição, amassados e ejeções em 45 segundos!',
     duration: 45,
   },
   {
@@ -23,7 +23,7 @@ export const GAME_MODES = [
   {
     id: 'sandbox',
     name: 'SANDBOX',
-    desc: 'Teste livre com criação de caixotes/barris extras e zero limites.',
+    desc: 'Teste livre com criação de obstáculos extras e zero limites.',
     duration: 0,
   },
   {
@@ -57,6 +57,7 @@ export class GameplaySession {
     this.checkpointIndex = 0;
     this.finished = false;
     this.lastSpeed = 0;
+    this.lastVelVec = new THREE.Vector3();
     this.impactCooldown = 0;
 
     if (this.mode.id === 'race') {
@@ -66,9 +67,9 @@ export class GameplaySession {
     }
   }
 
-  handleImpact(intensity, contactPos) {
-    if (this.impactCooldown > 0 || intensity < 0.28) return;
-    this.impactCooldown = 0.22;
+  handleImpact(intensity, contactPos, impactDir) {
+    if (this.impactCooldown > 0 || intensity < 0.25) return;
+    this.impactCooldown = 0.2;
 
     this.scorer.impacts++;
     this.audio.playImpact(intensity);
@@ -79,10 +80,15 @@ export class GameplaySession {
     this.scorer.addEvent('IMPACTO!', pts, '#fb923c');
     this.destruction.spawnBurst(contactPos, 'spark', Math.round(6 + intensity * 12));
 
+    // Real-time mesh deformation dent at collision point!
+    const dir = impactDir || new THREE.Vector3(0, 0, -1).applyQuaternion(this.vehicle.root.quaternion);
+    if (this.destruction.dentChassis(this.vehicle, contactPos, dir, intensity)) {
+      this.scorer.addEvent('LATARIA AMASSADA!', Math.round(250 * intensity), '#f97316');
+    }
+
     this.vehicle.engineDamage = Math.min(1, this.vehicle.engineDamage + intensity * 0.28);
 
-    // Progressive part detachment based on intensity
-    if (intensity > 0.45) {
+    if (intensity > 0.42) {
       const candidates = ['frontBumper', 'rearBumper', 'hood', 'leftDoor', 'rightDoor'];
       const avail = candidates.filter((k) => this.vehicle.detachables[k] && !this.vehicle.detachables[k].detached);
       if (avail.length > 0) {
@@ -94,14 +100,14 @@ export class GameplaySession {
       }
     }
 
-    if (intensity > 0.65 && !this.vehicle.windshieldBroken) {
+    if (intensity > 0.62 && !this.vehicle.windshieldBroken) {
       if (this.destruction.shatterWindshield(this.vehicle)) {
         this.audio.playGlassShatter();
         this.scorer.addEvent('VIDRO QUEBRADO!', 800, '#38bdf8');
       }
     }
 
-    if (intensity > 0.78) {
+    if (intensity > 0.76) {
       const intactWheels = this.vehicle.wheels
         .map((w, i) => ({ w, i }))
         .filter((x) => !x.w.detached);
@@ -114,8 +120,7 @@ export class GameplaySession {
       }
     }
 
-    // Dismount threshold!
-    if (intensity > 0.58 && !this.dummy.dismounted) {
+    if (intensity > 0.56 && !this.dummy.dismounted) {
       this.triggerDismount(intensity);
     }
   }
@@ -136,20 +141,22 @@ export class GameplaySession {
     this.elapsed += dt;
     if (this.impactCooldown > 0) this.impactCooldown -= dt;
 
-    // Detect sudden velocity drop (reliable crash detection even across ramps/walls)
-    const curSpeed = Math.abs(this.vehicle.speedKmh) / 3.6;
-    const deltaV = this.lastSpeed - curSpeed;
-    this.lastSpeed = curSpeed;
-    if (deltaV > 6.5) {
-      const intensity = Math.min(1.2, (deltaV - 5) / 18);
-      const hitPos = this.vehicle.root.position.clone().add(new THREE.Vector3(0, 0.7, 0));
-      this.handleImpact(intensity, hitPos);
+    const lv = this.vehicle.body ? this.vehicle.body.linvel() : { x: 0, y: 0, z: 0 };
+    const curVel = new THREE.Vector3(lv.x, lv.y, lv.z);
+    const dv = this.lastVelVec.clone().sub(curVel);
+    const deltaV = dv.length();
+    this.lastVelVec.copy(curVel);
+    this.lastSpeed = curVel.length();
+
+    if (deltaV > 6.2) {
+      const intensity = Math.min(1.2, (deltaV - 4.5) / 17);
+      const hitDir = dv.clone().normalize().negate(); // pushes inward opposite velocity change
+      const hitPos = this.vehicle.root.position.clone().addScaledVector(hitDir, -1.1).add(new THREE.Vector3(0, 0.35, 0));
+      this.handleImpact(intensity, hitPos, hitDir);
     }
 
-    // Scorer updates
     this.scorer.update(dt, this.vehicle.isAirborne, this.dummy.getSpeed());
 
-    // Race checkpoint detection
     if (this.mode.id === 'race') {
       const cps = this.mapBuilder.checkpoints;
       const targetCp = cps[this.checkpointIndex];
@@ -167,7 +174,6 @@ export class GameplaySession {
       }
     }
 
-    // Timer for timed modes
     if (this.mode.duration > 0) {
       this.timeLeft -= dt;
       if (this.timeLeft <= 0) {

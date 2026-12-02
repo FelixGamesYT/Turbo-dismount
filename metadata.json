@@ -1,0 +1,6 @@
+{
+  "name": "felixGames",
+  "description": "Plataforma multiplataforma com dois jogos 3D: Dismounting Cars e COLD TRACE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

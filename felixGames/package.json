@@ -1,0 +1,18 @@
+{
+  "name": "felixgames",
+  "version": "1.0.0",
+  "description": "felixGames - Plataforma multiplataforma com dois jogos 3D: Dismounting Cars e COLD TRACE",
+  "private": true,
+  "scripts": {
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}

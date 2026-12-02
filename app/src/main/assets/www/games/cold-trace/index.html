@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>COLD TRACE — felixGames</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="cold-canvas"></canvas>
+
+  <!-- Main Menu -->
+  <section id="cold-menu" class="menu-overlay">
+    <div class="cold-topbar">
+      <button id="btn-cold-hub" class="btn-outline" type="button">&larr; <span data-i18n="backHub">VOLTAR AO FELIXGAMES</span></button>
+      <button id="btn-cold-fs" class="btn-outline" type="button" data-i18n="fullscreen">TELA CHEIA</button>
+    </div>
+
+    <div class="cold-menu-center">
+      <span class="cold-tag" data-i18n="subtitleTag">TERROR PSICOLÓGICO • COMPLEXO ÉREBO-9</span>
+      <h1 class="cold-title">COLD <span>TRACE</span></h1>
+      <div class="cold-menu-buttons">
+        <button id="btn-cold-new" class="btn-cyan" type="button" data-i18n="newGame">NOVO JOGO</button>
+        <button id="btn-cold-continue" class="btn-outline" type="button" data-i18n="continueGame">CONTINUAR</button>
+        <button id="btn-cold-settings" class="btn-outline" type="button" data-i18n="settings">CONFIGURAÇÕES</button>
+      </div>
+      <p class="pc-hint" data-i18n="pointerHint">Clique na tela para travar o mouse (ESC para pausar)</p>
+    </div>
+  </section>
+
+  <!-- Settings Modal -->
+  <section id="cold-settings" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 data-i18n="settings">CONFIGURAÇÕES</h2>
+      <div class="set-row">
+        <span data-i18n="langLabel">Idioma</span>
+        <div id="cold-seg-lang" class="seg-btns">
+          <button type="button" data-val="pt">PT-BR</button>
+          <button type="button" data-val="en">EN</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <span>Gráficos</span>
+        <div id="cold-seg-gfx" class="seg-btns">
+          <button type="button" data-val="low">Baixo</button>
+          <button type="button" data-val="medium">Médio</button>
+          <button type="button" data-val="high">Alto</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <span>Sensibilidade Câmera</span>
+        <input id="cold-range-sens" type="range" min="40" max="200" step="10" value="100" />
+      </div>
+      <button id="btn-cold-close-settings" class="btn-cyan" type="button" data-i18n="close">Fechar</button>
+    </div>
+  </section>
+
+  <!-- Gameplay HUD -->
+  <div id="cold-hud" class="hud-layer hidden">
+    <div class="hud-top">
+      <div class="obj-box">
+        <small data-i18n="objectives">OBJETIVO ATUAL</small>
+        <strong id="hud-objective">...</strong>
+      </div>
+
+      <div class="hud-right-tools">
+        <span id="hud-cold-fps" class="fps-chip hidden">60 FPS</span>
+        <button id="btn-cold-flash" class="hud-btn" type="button" data-i18n="flashlight">LANTERNA</button>
+        <button id="btn-cold-inv" class="hud-btn" type="button" data-i18n="inventory">INVENTÁRIO</button>
+        <button id="btn-cold-pause" class="hud-btn" type="button">&#10074;&#10074;</button>
+      </div>
+    </div>
+
+    <!-- Center Reticle & Prompts -->
+    <div class="center-reticle">
+      <div id="hud-crosshair" class="crosshair"></div>
+      <div id="hud-interact-prompt" class="interact-prompt hidden"></div>
+      <div id="hud-notify" class="notify-pill hidden"></div>
+    </div>
+
+    <!-- AI Subtitles -->
+    <div id="hud-subtitles" class="subtitles-box hidden" data-mood="cold"></div>
+
+    <!-- Bottom Touch Controls & Stamina -->
+    <div class="hud-bottom">
+      <div id="cold-joystick" class="joystick-zone" aria-label="Mover">
+        <div id="cold-joy-knob" class="joystick-knob"></div>
+      </div>
+
+      <div class="stamina-wrap">
+        <div class="stamina-track"><div id="hud-stamina-fill" class="stamina-fill"></div></div>
+      </div>
+
+      <div class="touch-actions">
+        <button id="btn-cold-sprint" class="action-circle" type="button" data-i18n="sprint">CORRER</button>
+        <button id="btn-cold-interact" class="action-circle action-use" type="button" data-i18n="interact">INTERAGIR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Puzzle Modal -->
+  <div id="puzzle-modal" class="modal-overlay hidden">
+    <div class="modal-card puzzle-card">
+      <div class="modal-head">
+        <h2 id="puzzle-title">TERMINAL</h2>
+        <button id="puzzle-close" class="close-x" type="button">&times;</button>
+      </div>
+      <div id="puzzle-body"></div>
+    </div>
+  </div>
+
+  <!-- Inventory / Documents Modal -->
+  <div id="cold-inventory" class="modal-overlay hidden">
+    <div class="modal-card inv-card">
+      <div class="modal-head">
+        <h2 data-i18n="inventory">INVENTÁRIO</h2>
+        <button id="btn-inv-close" class="close-x" type="button">&times;</button>
+      </div>
+      <h3 data-i18n="itemsTab">Itens</h3>
+      <div id="inv-items-list" class="inv-list"></div>
+      <h3 data-i18n="docsTab">Documentos & Logs</h3>
+      <div id="inv-docs-list" class="docs-list"></div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="cold-pause" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 data-i18n="paused">PAUSA</h2>
+      <button id="btn-pause-resume" class="btn-cyan" type="button" data-i18n="resume">Continuar</button>
+      <button id="btn-pause-save" class="btn-outline" type="button" data-i18n="saveNow">Salvar Progresso</button>
+      <button id="btn-pause-restart" class="btn-outline" type="button" data-i18n="restart">Reiniciar</button>
+      <button id="btn-pause-menu" class="btn-outline" type="button" data-i18n="mainMenu">Menu Principal</button>
+    </div>
+  </div>
+
+  <!-- Ending Modal -->
+  <div id="cold-ending" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 id="ending-title">PROTOCOLO CONCLUÍDO</h2>
+      <p id="ending-desc"></p>
+      <button id="btn-end-replay" class="btn-cyan" type="button" data-i18n="newGame">NOVO JOGO</button>
+      <button id="btn-end-menu" class="btn-outline" type="button" data-i18n="mainMenu">Menu Principal</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

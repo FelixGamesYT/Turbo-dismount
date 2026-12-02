@@ -1,0 +1,14 @@
+{
+  "appId": "com.example",
+  "appName": "felixGames",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#060D17",
+    "allowMixedContent": false,
+    "captureInput": true
+  }
+}

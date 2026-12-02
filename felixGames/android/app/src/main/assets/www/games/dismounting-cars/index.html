@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>DISMOUNTING CARS — felixGames</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Main Menu -->
+  <section id="cars-menu" class="screen-overlay">
+    <div class="menu-topbar">
+      <button id="btn-back-hub" class="btn-glass" type="button">&larr; felixGames</button>
+      <div class="title-stack">
+        <h1>DISMOUNTING <span>CARS</span></h1>
+        <span id="menu-highscore" class="badge-orange">Recorde Global: 0 pts</span>
+      </div>
+      <button id="btn-fs-game" class="btn-glass" type="button">Tela Cheia</button>
+    </div>
+
+    <div class="menu-center">
+      <div class="summary-cards">
+        <div class="summary-chip">
+          <small>Veículo</small>
+          <strong id="menu-vehicle-name">Compacto Urbano</strong>
+        </div>
+        <div class="summary-chip">
+          <small>Mapa</small>
+          <strong id="menu-map-name">CITY MAYHEM</strong>
+        </div>
+        <div class="summary-chip">
+          <small>Modo</small>
+          <strong id="menu-mode-name">DESTRUCTION</strong>
+        </div>
+      </div>
+
+      <div class="mode-selector">
+        <label>MODO DE JOGO</label>
+        <div id="mode-pills" class="pills-row"></div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-start-play" class="btn-primary-orange" type="button">INICIAR CORRIDA / COLISÃO</button>
+        <div class="menu-secondary-row">
+          <button id="btn-open-garage" class="btn-glass" type="button">Garagem & Tuning</button>
+          <button id="btn-open-maps" class="btn-glass" type="button">Selecionar Mapa</button>
+          <button id="btn-open-settings" class="btn-glass" type="button">Controles</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Garage -->
+  <section id="cars-garage" class="screen-overlay hidden">
+    <div class="panel-header">
+      <h2>GARAGEM & PERSONALIZAÇÃO (8 VEÍCULOS)</h2>
+      <button id="btn-close-garage" class="btn-glass" type="button">Concluir</button>
+    </div>
+    <div class="panel-scroll">
+      <div class="custom-bar">
+        <div>
+          <label>Pintura</label>
+          <div id="paint-swatches" class="swatches-row"></div>
+        </div>
+        <div>
+          <label>Turbo: <span id="lbl-turbo">Nível 1</span></label>
+          <input id="range-turbo" type="range" min="1" max="3" step="1" value="1" />
+        </div>
+        <div>
+          <label>Rigidez Suspensão</label>
+          <input id="range-susp" type="range" min="70" max="150" step="10" value="100" />
+        </div>
+      </div>
+      <div id="garage-grid" class="select-grid"></div>
+    </div>
+  </section>
+
+  <!-- Maps -->
+  <section id="cars-maps" class="screen-overlay hidden">
+    <div class="panel-header">
+      <h2>SELEÇÃO DE CENÁRIO</h2>
+      <button id="btn-close-maps" class="btn-glass" type="button">Concluir</button>
+    </div>
+    <div class="panel-scroll">
+      <div id="maps-grid" class="select-grid"></div>
+    </div>
+  </section>
+
+  <!-- Keybinds / Controls Settings -->
+  <section id="cars-settings" class="screen-overlay hidden">
+    <div class="panel-header">
+      <h2>TECLAS CONFIGURÁVEIS (PC) & CONTROLES</h2>
+      <button id="btn-close-settings" class="btn-glass" type="button">Voltar</button>
+    </div>
+    <div class="panel-scroll">
+      <p class="hint-text">No celular/tablet, use o volante virtual à esquerda e os pedais multitouch à direita.</p>
+      <div id="keybinds-list" class="keybinds-grid"></div>
+    </div>
+  </section>
+
+  <!-- Gameplay HUD -->
+  <div id="cars-hud" class="hud-layer hidden">
+    <div class="hud-top">
+      <div class="hud-score-box">
+        <span class="lbl">PONTOS</span>
+        <strong id="hud-score">0</strong>
+        <span id="hud-combo" class="combo-tag">x1.0</span>
+      </div>
+
+      <div class="hud-center-info">
+        <span id="hud-timer" class="timer-pill">45s</span>
+        <span id="hud-camera-label" class="cam-pill">Perseguição</span>
+        <span id="slowmo-badge" class="slowmo-pill hidden">CÂMERA LENTA</span>
+        <span id="hud-fps" class="fps-pill hidden">60 FPS</span>
+      </div>
+
+      <div class="hud-top-actions">
+        <button id="btn-spawn-prop" class="hud-mini-btn hidden" type="button">+ Barris</button>
+        <button id="btn-camera" class="hud-mini-btn" type="button">Câmera</button>
+        <button id="btn-slowmo" class="hud-mini-btn" type="button">Slow-Mo</button>
+        <button id="btn-reset" class="hud-mini-btn" type="button">Reiniciar</button>
+        <button id="btn-pause" class="hud-mini-btn" type="button">Pausa</button>
+      </div>
+    </div>
+
+    <div id="hud-feed" class="hud-feed"></div>
+
+    <!-- Bottom Touch Controls + Speedometer -->
+    <div class="hud-bottom">
+      <div class="touch-left">
+        <div id="virtual-wheel" class="virtual-wheel" role="slider" aria-label="Volante">
+          <div class="wheel-rim"></div>
+          <div class="wheel-spoke"></div>
+          <div class="wheel-hub"></div>
+        </div>
+      </div>
+
+      <div class="speedo-box">
+        <strong id="hud-speed">0 km/h</strong>
+        <button id="btn-eject" class="eject-btn" type="button">EJETAR (E)</button>
+      </div>
+
+      <div class="touch-right">
+        <button id="btn-brake" class="pedal-btn pedal-brake" type="button">FREIO</button>
+        <button id="btn-reverse" class="pedal-btn pedal-rev" type="button">RÉ</button>
+        <button id="btn-gas" class="pedal-btn pedal-gas" type="button">ACELERAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="cars-pause" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>PAUSA</h2>
+      <button id="btn-resume" class="btn-primary-orange" type="button">Continuar</button>
+      <button id="btn-pause-replay" class="btn-glass" type="button">Ver Replay</button>
+      <button id="btn-pause-restart" class="btn-glass" type="button">Reiniciar Partida</button>
+      <button id="btn-pause-menu" class="btn-glass" type="button">Menu do Jogo</button>
+    </div>
+  </div>
+
+  <!-- Results Modal -->
+  <div id="cars-results" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 id="res-title">FIM DA RODADA!</h2>
+      <p id="res-summary"></p>
+      <div class="results-grid">
+        <div><small>Pontuação</small><strong id="res-score">0</strong></div>
+        <div><small>Peças Soltas</small><strong id="res-parts">0</strong></div>
+        <div><small>Colisões</small><strong id="res-impacts">0</strong></div>
+        <div><small>Melhor Global</small><strong id="res-best">0</strong></div>
+      </div>
+      <button id="btn-res-replay" class="btn-primary-orange" type="button">Assistir Replay</button>
+      <button id="btn-res-retry" class="btn-glass" type="button">Jogar Novamente</button>
+      <button id="btn-res-menu" class="btn-glass" type="button">Voltar ao Menu</button>
+    </div>
+  </div>
+
+  <!-- Replay Bar -->
+  <div id="replay-bar" class="replay-bar hidden">
+    <strong>REPLAY</strong>
+    <input id="replay-scrub" type="range" min="0" max="100" value="0" />
+    <button id="btn-replay-play" class="hud-mini-btn" type="button">Pausar</button>
+    <button id="btn-replay-cam" class="hud-mini-btn" type="button">Câmera</button>
+    <button id="btn-replay-exit" class="hud-mini-btn" type="button">Sair Replay</button>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
